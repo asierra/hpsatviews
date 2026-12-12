@@ -22,6 +22,8 @@ static const char *HPSATVIEWS_HELP =
 "  -G, --geographics   Reprojection to Lat/Lon.\n"
 "  -B, --both          Save both the native and the reprojected image.\n"
 "                      Appends '_geo' to the reprojected file name.\n"
+"      --nearest       Reproject with nearest neighbour, without interpolating\n"
+"                      (default: bilinear for RGB and gray with -a).\n"
 "  -f, --full-res      Use the native resolution of the finest channel as the\n"
 "                      reference grid (multi-channel --expr; all rgb modes).\n"
 "  -s, --scale <n>     Integer scale factor (negative reduces).\n"

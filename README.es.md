@@ -271,6 +271,16 @@ Genera una vista en escala de grises del canal C13.
 * `-G, --geographics`
   Reproyecta la salida a coordenadas geográficas (latitud/longitud) equirrectangulares.
 
+* `--nearest`
+  Con `-G` o `-B`, reproyecta con vecino más cercano en lugar de
+  interpolar. Las imágenes de una banda (gray, pseudocolor) ya se muestrean
+  así; por omisión las RGB y gray con `-a` se interpolan de forma bilineal,
+  lo que las suaviza y crea valores que no están en el origen (el 38 % de
+  los píxeles de una RGB `ash` sobre México). Úsala cuando la salida sea un
+  dato que se compara píxel a píxel, o para que se distingan los píxeles.
+  Cuesta lo mismo: el tiempo se va en la inversa de la proyección, no en el
+  muestreo.
+
 * `-s, --scale <factor>`
   Factor entero de escala espacial. Valores mayores que 1 amplían la 
   imagen; valores menores que 1 la reducen (por omisión `1` y no se 

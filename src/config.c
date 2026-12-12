@@ -485,6 +485,7 @@ bool config_from_argparser(ArgParser* parser, ProcessConfig* cfg) {
     config_parse_clip(parser, cfg);
     cfg->save_both      = ap_found(parser, "both");
     cfg->do_reprojection = ap_found(parser, "geographics") || cfg->save_both;
+    cfg->reproject_nearest = ap_found(parser, "nearest");
     
     // --- Salida ---
     cfg->force_geotiff = ap_found(parser, "geotiff");

@@ -102,6 +102,9 @@ test_command "Opción --clip con coordenadas" \
 test_command "Opción --geographics" \
     "./bin/hpsv gray $C13_FILE --geographics --help"
 
+test_command "Opción --nearest" \
+    "./bin/hpsv gray $C13_FILE --geographics --nearest --help"
+
 test_command "Opción --geotiff" \
     "./bin/hpsv gray $C13_FILE --geotiff --help"
 

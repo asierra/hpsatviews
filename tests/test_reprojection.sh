@@ -26,3 +26,41 @@ check_corner_pixel gray_geo_alpha_out.png "graya(0,0)"
 ../bin/hpsv pseudocolor -v -s -4 -G -p ../assets/phase.cpt ../sample_data/OR_ABI-L2-CMIPC-M6C13_G16_s20242201301171_e20242201303555_c20242201304066.nc -o pseudo_geo_phase_out.png
 ./compare_image.sh pseudo_geo_phase_out.png expected_output/ref_pseudo_geo_phase.png
 check_corner_pixel pseudo_geo_phase_out.png "srgb(255,0,0)"
+
+# --nearest: la reproyección toma el píxel de origen más cercano también con
+# varias bandas. Se prueba como propiedad exacta, sin imagen de referencia: cada
+# color de la RGB reproyectada tiene que existir en la misma RGB sin reproyectar
+# (mismo recorte). Sin --nearest el bilineal crea colores nuevos; se comprueba
+# también, para que la prueba distinga los dos caminos.
+C13_ANCHOR=../sample_data/OR_ABI-L2-CMIPC-M6C13_G16_s20242201301171_e20242201303555_c20242201304066.nc
+CLIP_MX="-100 25 -85 15"
+colores() { convert "$1" -alpha off -unique-colors txt:- | tail -n +2 | awk '{print $3}' | sort -u; }
+../bin/hpsv rgb -v "$C13_ANCHOR" -m ash -c "$CLIP_MX" -o ash_nat_out.png
+../bin/hpsv rgb -v "$C13_ANCHOR" -m ash -c "$CLIP_MX" -G -o ash_geo_bil_out.png
+../bin/hpsv rgb -v "$C13_ANCHOR" -m ash -c "$CLIP_MX" -G --nearest -o ash_geo_nn_out.png
+colores ash_nat_out.png > ash_nat_colores.txt
+nuevos_nn=$(colores ash_geo_nn_out.png | comm -23 - ash_nat_colores.txt | wc -l)
+nuevos_bil=$(colores ash_geo_bil_out.png | comm -23 - ash_nat_colores.txt | wc -l)
+if [ "$nuevos_nn" -ne 0 ]; then
+    echo "FAIL: --nearest dejó $nuevos_nn colores que no están en la imagen sin reproyectar" >&2
+    exit 1
+fi
+if [ "$nuevos_bil" -eq 0 ]; then
+    echo "FAIL: sin --nearest no apareció ningún color nuevo; la prueba ya no distingue los caminos" >&2
+    exit 1
+fi
+rm -f ash_nat_colores.txt
+echo "OK: --nearest sin colores nuevos (el bilineal crea $nuevos_bil)"
+
+# gray con -a tiene dos bandas (valor y alfa) y por omisión pasa a bilineal; con
+# --nearest sus valores tienen que ser los mismos que sin -a (una banda, que ya
+# era vecino más cercano).
+../bin/hpsv gray -v "$C13_ANCHOR" -c "$CLIP_MX" -G -o gray_geo_nn_out.png
+../bin/hpsv gray -v "$C13_ANCHOR" -c "$CLIP_MX" -G -a --nearest -o gray_geo_alpha_nn_out.png
+convert gray_geo_alpha_nn_out.png -alpha off gray_geo_alpha_nn_valor.png
+ae=$(compare -metric AE gray_geo_nn_out.png gray_geo_alpha_nn_valor.png null: 2>&1 || true)
+if [ "$ae" != "0" ]; then
+    echo "FAIL: gray -a --nearest difiere de gray sin -a en $ae píxeles" >&2
+    exit 1
+fi
+echo "OK: gray -a --nearest conserva los valores de gray sin -a"

@@ -73,17 +73,18 @@ __device__ __forceinline__ bool reproject_inverse(const ReprojPlan &p, unsigned 
   return true;
 }
 
-/* Muestreo en (col,row) ya validados: vecino mas cercano con bpp 1, bilineal si
- * no. Mismo redondeo que reproject_image_analytical(). */
+/* Muestreo en (col,row) ya validados: vecino mas cercano con bpp 1 o --nearest
+ * (p.nearest), bilineal si no. Mismo redondeo que reproject_image_analytical(). */
 template <typename T>
 __device__ __forceinline__ void reproject_sample(const unsigned char *src, unsigned char *out,
                                                  const ReprojPlan &p, size_t dst_idx,
                                                  T col, T row) {
   unsigned int bpp = p.bpp;
-  if (bpp == 1) {
+  if (p.nearest) {
     int c_nn = (int)(col + (T)0.5);
     int r_nn = (int)(row + (T)0.5);
-    out[dst_idx] = src[((size_t)r_nn * p.src_w + (size_t)c_nn) * bpp];
+    size_t src_idx = ((size_t)r_nn * p.src_w + (size_t)c_nn) * bpp;
+    for (unsigned int ch = 0; ch < bpp; ch++) out[dst_idx + ch] = src[src_idx + ch];
     return;
   }
   int c0 = (int)col;
@@ -167,7 +168,7 @@ __global__ void reproject_float_kernel(const unsigned char *src, unsigned char *
     float wmax = (float)(p.src_w - 1), hmax = (float)(p.src_h - 1);
     borderline = col < kEdge || row < kEdge || fabsf(col - wmax) < kEdge ||
                  fabsf(row - hmax) < kEdge ||
-                 (p.bpp == 1 && (fabsf(col - floorf(col) - 0.5f) < kEdge ||
+                 (p.nearest && (fabsf(col - floorf(col) - 0.5f) < kEdge ||
                                  fabsf(row - floorf(row) - 0.5f) < kEdge));
   }
   if (borderline) {
@@ -202,11 +203,11 @@ extern "C" ImageData reproject_image_analytical_cuda(
     const ImageData *src_image, const DataNC *data_nc, float lat_min,
     float lat_max, float lon_min, float lon_max, float native_resolution_km,
     const float *clip_coords, const unsigned char *nodata_pixel,
-    const unsigned char *d_src_image) {
+    const unsigned char *d_src_image, bool nearest) {
 
   ReprojPlan p = reproject_build_plan(src_image, data_nc, lat_min, lat_max,
                                       lon_min, lon_max, native_resolution_km,
-                                      clip_coords);
+                                      clip_coords, nearest);
   if (p.width == 0) return image_create(0, 0, 0);
 
   LOG_INFO("Analytic reprojection (CUDA): %ux%u (bpp:%u) -> %ux%u",

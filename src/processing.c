@@ -85,6 +85,7 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
     if (cfg->apply_histogram) metadata_add_bool(meta, "histogram", true);
     if (cfg->invert_values) metadata_add_bool(meta, "invert", true);
     if (cfg->do_reprojection && !cfg->save_both) metadata_add_bool(meta, "geographics", true);
+    if (cfg->do_reprojection && cfg->reproject_nearest) metadata_add_bool(meta, "nearest", true);
     if (cfg->scale != 1) metadata_add(meta, "scale", cfg->scale);
     
     // --- Pseudocolor mode: load palette ---
@@ -562,14 +563,14 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
                   c01.native_resolution_km,
                   cfg->has_clip ? cfg->clip_coords : NULL,
                   // gray/pseudocolor no dejan la imagen residente en device.
-                  nodata_pixel, NULL)
+                  nodata_pixel, NULL, cfg->reproject_nearest)
             : reproject_image_analytical(
                   &final_image, &c01,
                   navla_full.fmin, navla_full.fmax,
                   navlo_full.fmin, navlo_full.fmax,
                   c01.native_resolution_km,
                   cfg->has_clip ? cfg->clip_coords : NULL,
-                  nodata_pixel);
+                  nodata_pixel, cfg->reproject_nearest);
         if (cfg->use_cuda && geo_base.data && !ran_on_gpu) device_partial = true;
 #else
         ImageData geo_base = reproject_image_analytical(
@@ -578,7 +579,7 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
             navlo_full.fmin, navlo_full.fmax,
             c01.native_resolution_km,
             cfg->has_clip ? cfg->clip_coords : NULL,
-            nodata_pixel
+            nodata_pixel, cfg->reproject_nearest
         );
 #endif
 

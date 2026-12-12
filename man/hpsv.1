@@ -129,6 +129,20 @@ run. The reprojected file name gets a
 suffix.
 
 .TP
+.B "--nearest"
+With
+.B -G
+or
+.BR -B ,
+sample the source pixel nearest to each output pixel instead of
+interpolating. By default single-band images (gray, pseudocolor) are already
+sampled this way, while RGB images and gray with
+.B -a
+are interpolated bilinearly, which smooths the image and creates values that
+are not in the source. Use it when the output is data to be compared pixel by
+pixel, or to keep the pixels visible.
+
+.TP
 .B "-f, --full-res"
 Use the native resolution of the finest channel as the reference grid
 when combining channels of different native resolution: in any

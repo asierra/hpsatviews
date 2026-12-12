@@ -103,6 +103,13 @@ fi
 ../bin/hpsv rgb -v "$ANCHOR_C01" --mode truecolor -G --cuda -o reproj_tc_cuda.png
 ./compare_image.sh reproj_tc_cuda.png reproj_tc_cpu.png
 
+# Reproyección (-G --nearest) de una RGB: ejercita en el reproject_kernel la rama
+# nearest con bpp=3 y su paso por la cola de píxeles al filo (empate a medio
+# píxel), que antes solo se usaba con bpp=1.
+../bin/hpsv rgb -v "$ANCHOR_C01" --mode truecolor -G --nearest -o reproj_tc_nn_cpu.png
+../bin/hpsv rgb -v "$ANCHOR_C01" --mode truecolor -G --nearest --cuda -o reproj_tc_nn_cuda.png
+./compare_image.sh reproj_tc_nn_cuda.png reproj_tc_nn_cpu.png
+
 # Handoff residente: con --cuda la composición deja la imagen RGB en device y la
 # reproyección la consume sin volver a subirla. HPSV_NO_DEVICE_HANDOFF=1 fuerza
 # el H2D. Ambos caminos deben dar bytes IDÉNTICOS (no basta la tolerancia de
@@ -161,4 +168,4 @@ if [ -f /usr/local/share/lanot/images/land_lights_2016_conus.ppm ] &&
     exit 1
 fi
 
-echo "OK: salida CUDA equivalente a la ruta CPU en los 13 casos."
+echo "OK: salida CUDA equivalente a la ruta CPU en los 14 casos."

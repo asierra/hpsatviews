@@ -271,6 +271,15 @@ Generates a grayscale view of channel C13.
 * `-G, --geographics`
   Reprojects the output to geographic (latitude/longitude) equirectangular coordinates.
 
+* `--nearest`
+  With `-G` or `-B`, reprojects with nearest neighbour instead of
+  interpolating. Single-band images (gray, pseudocolor) are already sampled
+  this way; by default RGB images and gray with `-a` are interpolated
+  bilinearly, which smooths them and creates values that are not in the
+  source (38% of the pixels of an `ash` RGB over Mexico). Use it when the
+  output is data compared pixel by pixel, or to keep the pixels visible. It
+  costs the same: the time goes into the inverse projection, not the sampling.
+
 * `-s, --scale <factor>`
   Integer spatial scale factor. Values greater than 1 enlarge the image;
   values less than 1 shrink it (default `1`, i.e. not applied). A value of

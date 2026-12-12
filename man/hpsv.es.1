@@ -133,6 +133,20 @@ geográficas en una sola ejecución. El archivo reproyectado lleva el sufijo
 .BR _geo .
 
 .TP
+.B "--nearest"
+Con
+.B -G
+o
+.BR -B ,
+toma el píxel de origen más cercano a cada píxel de salida en lugar de
+interpolar. Por omisión las imágenes de una banda (gray, pseudocolor) ya se
+muestrean así, mientras que las RGB y gray con
+.B -a
+se interpolan de forma bilineal, lo que suaviza la imagen y crea valores que
+no están en el origen. Úsala cuando la salida sea un dato que se compara píxel
+a píxel, o para que se distingan los píxeles.
+
+.TP
 .B "-f, --full-res"
 Usa la resolución nativa del canal más fino como referencia al combinar
 canales de distinta resolución nativa: en cualquier modo

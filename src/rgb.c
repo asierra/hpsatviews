@@ -1344,6 +1344,8 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
     }
     if (ctx.opts.do_reprojection && !ctx.opts.save_both)
         metadata_add_bool(meta, "geographics", true);
+    if (ctx.opts.do_reprojection && cfg->reproject_nearest)
+        metadata_add_bool(meta, "nearest", true);
     if (ctx.opts.has_clip)
         metadata_set_clip(meta, true);
 
@@ -1589,18 +1591,21 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
                   &ctx.final_image, &ctx.channels[ctx.ref_channel_idx], ctx.nav_lat.fmin,
                   ctx.nav_lat.fmax, ctx.nav_lon.fmin, ctx.nav_lon.fmax,
                   ctx.channels[ctx.ref_channel_idx].native_resolution_km,
-                  ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel, d_src)
+                  ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel, d_src,
+                  cfg->reproject_nearest)
             : reproject_image_analytical(
                   &ctx.final_image, &ctx.channels[ctx.ref_channel_idx], ctx.nav_lat.fmin,
                   ctx.nav_lat.fmax, ctx.nav_lon.fmin, ctx.nav_lon.fmax,
                   ctx.channels[ctx.ref_channel_idx].native_resolution_km,
-                  ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel);
+                  ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel,
+                  cfg->reproject_nearest);
 #else
         ImageData reprojected = reproject_image_analytical(
             &ctx.final_image, &ctx.channels[ctx.ref_channel_idx], ctx.nav_lat.fmin,
             ctx.nav_lat.fmax, ctx.nav_lon.fmin, ctx.nav_lon.fmax,
             ctx.channels[ctx.ref_channel_idx].native_resolution_km,
-            ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel);
+            ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel,
+            cfg->reproject_nearest);
 #endif
 
         if (reprojected.data == NULL) {

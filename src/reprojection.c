@@ -105,7 +105,8 @@ void reprojection_find_pixel_for_coord(const DataF* navla, const DataF* navlo,
 
 ReprojPlan reproject_build_plan(const ImageData* src_image, const DataNC* data_nc,
                                 float lat_min, float lat_max, float lon_min, float lon_max,
-                                float native_resolution_km, const float* clip_coords) {
+                                float native_resolution_km, const float* clip_coords,
+                                bool nearest) {
     ReprojPlan plan = {0};
     if (!src_image || !src_image->data || !data_nc || !data_nc->proj_info.valid) {
         LOG_ERROR("Invalid parameters for reprojection plan.");
@@ -174,6 +175,7 @@ ReprojPlan reproject_build_plan(const ImageData* src_image, const DataNC* data_n
     plan.width  = (unsigned int)width;
     plan.height = (unsigned int)height;
     plan.bpp    = src_image->bpp;
+    plan.nearest = nearest || src_image->bpp == 1;
     plan.src_w  = src_w;
     plan.src_h  = src_h;
     plan.target_lon_min = target_lon_min;
@@ -195,7 +197,8 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
                                      float lon_min, float lon_max,
                                      float native_resolution_km,
                                      const float* clip_coords,
-                                     const unsigned char* nodata_pixel) {
+                                     const unsigned char* nodata_pixel,
+                                     bool nearest) {
     if (!src_image || !src_image->data || !data_nc || !data_nc->proj_info.valid) {
         LOG_ERROR("Invalid parameters for reproject_image_analytical.");
         return image_create(0, 0, 0);
@@ -338,12 +341,14 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
 
             valid_pixels++;
 
-            if (bpp == 1) {
-                // Vecino Más Cercano
+            if (bpp == 1 || nearest) {
+                // Vecino más cercano: siempre con bpp 1; con --nearest también
+                // en gray+alpha, RGB y RGBA, sin inventar valores entre píxeles.
                 int c_nn = (int)(col + 0.5);
                 int r_nn = (int)(row + 0.5);
                 size_t src_idx = ((size_t)r_nn * src_w + (size_t)c_nn) * bpp;
-                geo_image.data[dst_idx] = src_image->data[src_idx];
+                for (unsigned int ch = 0; ch < bpp; ch++)
+                    geo_image.data[dst_idx + ch] = src_image->data[src_idx + ch];
             } else {
                 // Bilineal
                 int c0 = (int)col;

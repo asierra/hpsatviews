@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `--nearest`: with `-G`/`-B`, reproject with nearest neighbour for every
+  image, on the CPU and on the GPU. Until now the sampling depended on the
+  number of bands: nearest for single-band images (gray, pseudocolor) and
+  bilinear for everything else (RGB, RGBA, gray with `-a`), which smooths the
+  image and creates values that are not in the source — 38% of the pixels of
+  an `ash` RGB over Mexico had a colour absent from the unprojected image. The
+  default is unchanged. The Item records it as `nearest: true` in
+  `hpsv:enhancements`.
+
 ## [1.2.0] - 2026-09-19
 
 DOI: [10.5281/zenodo.22849164](https://doi.org/10.5281/zenodo.22849164).

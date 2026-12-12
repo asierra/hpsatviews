@@ -61,6 +61,7 @@ typedef struct {
     float clip_coords[4];       // [lon_min, lat_max, lon_max, lat_min]
     bool do_reprojection;
     bool save_both;             // -B: save fixed-grid and reprojected outputs (implies do_reprojection)
+    bool reproject_nearest;     // --nearest: nearest-neighbour reprojection for every bpp
     
     // Output
     bool force_geotiff;
