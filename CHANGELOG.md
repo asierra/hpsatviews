@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+
+Correct images first: this release comes out of an audit of the whole pipeline.
+Pseudocolor painted values above its range as missing data, which hid the
+highest AOD; every reprojection was shifted by half a pixel; a clip larger than
+the scene was georeferenced wrongly; and older NOAA L2 files lost their high
+values. A run that cannot deliver its output now fails instead of returning 0,
+and a GPU step that fails is redone on the CPU.
+
+The new `--nearest` reprojects without creating values that are not in the
+source, and `-f` now keeps the native resolution with `-G` and `-B`. On the CPU
+the solar geometry is about four times faster.
+
+**Upgrading:**
+
+- Pseudocolor images made with a palette that has an `N` colour and a `--minmax`
+  narrower than the data have to be regenerated to recover the values that were
+  drawn as NoData; for LANOT, the AOD views.
+- `hpsv` now exits with an error in cases that used to return 0: output that
+  cannot be written, unknown clip key, clip outside the scene. Check the scripts
+  that call it.
+- Reprojected images change: they move by half a source pixel, `-G -c` covers
+  the whole clip, and large ones have other dimensions.
+- `gray` and `pseudocolor` with `-B -c` no longer crop the native output.
+- Item ids and generated names of L2 products other than CMI now carry the
+  sector, and NDVI is no longer called C03.
+- With `-f`, `-G` and `-B` write the native resolution: about 20 GB of memory
+  for a full disk at 0.5 km.
+- Build with the `CUDA_ARCH` of the card in each server. The default, `sm_120`,
+  only runs on an RTX 50xx.
+
 ### Added
 
 - `make MARCH=x86-64-v3` builds a binary that runs on other machines. The default
@@ -30,9 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Sun was recomputed for every pixel. On a 1 km full disk it went from 6.0 to
   1.3 s with 6 threads. It affects `--rayleigh`, `--ray-analytic` and `daynite`;
   the output is identical. CPU timings from earlier versions are not comparable.
+- The test suite also covers every RGB mode, L1b radiances, a full disk, runs
+  that must fail, malformed input and GPU failures.
 - `-c` without `-G` finds its crop without scanning the whole navigation grid 84
   times: a full-disk `gray -c mexico` went from 3.3 to 0.7 s. Same crop.
-
 - Large reprojections (`-G`, `-B`) are limited to 100 million pixels instead of
   10000 per side, and lose the same resolution on both axes, with a warning.
   The old limit cut each axis on its own, silently: a CONUS at 0.5 km came out
@@ -508,7 +540,8 @@ Initial public release. DOI: [10.5281/zenodo.20817974](https://doi.org/10.5281/z
 - Bilingual (English/Spanish) CLI help, man pages, and documentation.
 - End-to-end regression test suite and GitHub Actions CI.
 
-[Unreleased]: https://github.com/asierra/hpsatviews/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/asierra/hpsatviews/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/asierra/hpsatviews/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/asierra/hpsatviews/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/asierra/hpsatviews/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/asierra/hpsatviews/compare/v1.0.0...v1.0.1
