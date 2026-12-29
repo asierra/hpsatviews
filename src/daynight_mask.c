@@ -140,8 +140,8 @@ ImageData create_daynight_mask(DataNC datanc, DataF navla, DataF navlo, float *d
     reduction(+ : day, nite)
     for (unsigned y = 0; y < navla.height; y++) {
         for (unsigned x = 0; x < navla.width; x++) {
-            int i = y * navla.width + x;
-            int po = i * imout.bpp;
+            size_t i = (size_t)y * navla.width + x;
+            size_t po = i * imout.bpp;
 
             float la = navla_data[i];
             float lo = navlo_data[i];

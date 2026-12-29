@@ -1,6 +1,6 @@
 #!/bin/bash
-# Entradas que desbordaban un búfer: atributos largos, tipos inesperados y chunks
-# cortos. Con un binario de -fsanitize=address prueba bastante más.
+# Entradas que desbordaban un búfer: atributos largos, tipos inesperados, chunks
+# cortos y rutas largas. Con un binario de -fsanitize=address prueba bastante más.
 cd "$(dirname "$0")" || exit 1
 
 C13=../sample_data/OR_ABI-L2-CMIPC-M6C13_G16_s20242201301171_e20242201303555_c20242201304066.nc
@@ -36,4 +36,20 @@ caso flotante error
 caso dims error
 caso escala error
 caso chunk_corto error
+
+# Paleta con ruta de más de 255 caracteres.
+largo="$D/$(printf 'd%.0s' {1..200})/$(printf 'e%.0s' {1..200})"
+mkdir -p "$largo"; cp saturacion.cpt "$largo/p.cpt"
+../bin/hpsv pseudocolor "$C13" -p saturacion.cpt -o "$D/pal_ref.png" > "$D/log" 2>&1
+if ../bin/hpsv pseudocolor "$C13" -p "$largo/p.cpt" -o "$D/pal.png" > "$D/log" 2>&1 &&
+   cmp -s "$D/pal.png" "$D/pal_ref.png"; then echo "OK: paleta con ruta larga"; else mal "paleta con ruta larga"; fi
+
+# Imágenes de más de 4 GiB. Se reservan unos 4.5 GiB.
+if [ "$(awk '/MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)" -ge 7 ]; then
+    gcc -std=c11 -O2 -fopenmp -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -I../include \
+        imagen_grande.c ../src/image.c ../src/logger.c -o "$D/grande" -lm || exit 1
+    if "$D/grande" > "$D/log" 2>&1; then echo "OK: imagen de más de 4 GiB"; else mal "imagen de más de 4 GiB"; fi
+else
+    echo "AVISO: sin memoria para probar imágenes de más de 4 GiB"
+fi
 exit $MAL

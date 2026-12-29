@@ -37,8 +37,8 @@ ImageData create_single_gray(DataF c01, bool invert_value, bool use_alpha,
   #pragma omp parallel for
   for (unsigned int y = 0; y < imout.height; y++) {
     for (unsigned int x = 0; x < imout.width; x++) {
-      int i = y * imout.width + x;
-      int po = i * imout.bpp;
+      size_t i = (size_t)y * imout.width + x;
+      size_t po = i * imout.bpp;
       uint8_t r = 0, a = 0;
 
       if (!IS_NONDATA(c01.data_in[i])) {
@@ -97,8 +97,8 @@ ImageData create_single_grayb(DataB c01, bool invert_value, bool use_alpha, cons
   #pragma omp parallel for
   for (unsigned int y = 0; y < imout.height; y++) {
     for (unsigned int x = 0; x < imout.width; x++) {
-      int i = y * imout.width + x;
-      int po = i * imout.bpp;
+      size_t i = (size_t)y * imout.width + x;
+      size_t po = i * imout.bpp;
       uint8_t r = 0, a = 0;
 
       // Para DataB, el valor NonData es -128

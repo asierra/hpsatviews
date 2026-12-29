@@ -27,7 +27,7 @@ DataF dataf_create(unsigned int width, unsigned int height) {
     // Initialize all fields
     data.width = width;
     data.height = height;
-    data.size = width * height;
+    data.size = (size_t)width * height;
     data.fmin = 0.0f;
     data.fmax = 0.0f;
     // Allocate memory with error checking
@@ -210,7 +210,7 @@ DataB datab_create(unsigned int width, unsigned int height) {
     DataB data;
     data.width = width;
     data.height = height;
-    data.size = width * height;
+    data.size = (size_t)width * height;
     data.min = 0;
     data.max = 0;
     if (data.size > 0) {

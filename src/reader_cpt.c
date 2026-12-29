@@ -147,7 +147,7 @@ CPTData* read_cpt_file(const char* filename) {
     cpt->has_background = false;
     cpt->has_nan_color = false;
     cpt->is_discrete = false; // Assume continuous until a discrete line is found
-    strcpy(cpt->name, filename);
+    snprintf(cpt->name, sizeof(cpt->name), "%s", filename);
     
     char line[MAX_LINE_LENGTH];
     bool in_header = true;

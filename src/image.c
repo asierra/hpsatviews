@@ -96,7 +96,7 @@ ImageData blend_images(ImageData bg, ImageData fg, ImageData mask) {
         return image_create(0, 0, 0);
     }
 
-    size_t size = bg.width * bg.height;
+    size_t size = (size_t)bg.width * bg.height;
     ImageData imout = image_create(bg.width, bg.height, bg.bpp);
 
     if (imout.data == NULL) {
@@ -105,9 +105,9 @@ ImageData blend_images(ImageData bg, ImageData fg, ImageData mask) {
 
     double start = omp_get_wtime();
 #pragma omp parallel for shared(bg, fg, mask, imout)
-    for (int i = 0; i < size; i++) {
-        int p = i * bg.bpp;
-        int pm = i * mask.bpp;
+    for (size_t i = 0; i < size; i++) {
+        size_t p = i * bg.bpp;
+        size_t pm = i * mask.bpp;
 
         float w = (float)(mask.data[pm] / 255.0);
 
@@ -129,7 +129,7 @@ static inline float luminance_from_rgb(uint8_t R, uint8_t G, uint8_t B) {
 // ============================================================================
 
 void image_apply_histogram(ImageData im) {
-    size_t size = im.width * im.height;
+    size_t size = (size_t)im.width * im.height;
     unsigned int histogram[256];
 
     for (unsigned int i = 0; i < 256; i++)
@@ -138,8 +138,8 @@ void image_apply_histogram(ImageData im) {
 #pragma omp parallel for reduction(+ : histogram[ : 256])
     for (unsigned int y = 0; y < im.height; y++) {
         for (unsigned int x = 0; x < im.width; x++) {
-            unsigned int i = y * im.width + x;
-            unsigned int po = i * im.bpp;
+            size_t i = (size_t)y * im.width + x;
+            size_t po = i * im.bpp;
             unsigned int q;
             if (im.bpp >= 3)
                 q = (unsigned int)(luminance_from_rgb(im.data[po], im.data[po + 1],
@@ -160,7 +160,7 @@ void image_apply_histogram(ImageData im) {
 
 #pragma omp parallel for shared(im, transfer)
     for (size_t i = 0; i < size; i++) {
-        unsigned int p = i * im.bpp;
+        size_t p = i * im.bpp;
         im.data[p] = transfer[im.data[p]];
         if (im.bpp >= 3) {
             im.data[p + 1] = transfer[im.data[p + 1]];
@@ -186,7 +186,7 @@ ImageData extract_luminance_rgb(const ImageData *rgb) {
         return image_create(0, 0, 0);
     }
 
-    size_t size = rgb->width * rgb->height;
+    size_t size = (size_t)rgb->width * rgb->height;
 #pragma omp parallel for
     for (size_t i = 0; i < size; i++) {
         size_t po = i * rgb->bpp;
@@ -212,7 +212,7 @@ void apply_luminance_to_rgb(ImageData *rgb, const ImageData *lum_clahe) {
         LOG_ERROR("Luminance can only be applied to an RGB image.");
         return;
     }
-    size_t size = rgb->width * rgb->height;
+    size_t size = (size_t)rgb->width * rgb->height;
 #pragma omp parallel for
     for (size_t i = 0; i < size; i++) {
         size_t po = i * rgb->bpp;
@@ -326,7 +326,7 @@ void image_apply_clahe(ImageData im, int tiles_x, int tiles_y, float clip_limit)
 
             for (unsigned int y = y_start; y < y_end; y++) {
                 for (unsigned int x = x_start; x < x_end; x++) {
-                    unsigned int idx = (y * lum.width + x) * lum.bpp;
+                    size_t idx = ((size_t)y * lum.width + x) * lum.bpp;
                     hist[lum.data[idx]]++;
                 }
             }
@@ -341,7 +341,7 @@ void image_apply_clahe(ImageData im, int tiles_x, int tiles_y, float clip_limit)
 #pragma omp parallel for
     for (unsigned int y = 0; y < lum.height; y++) {
         for (unsigned int x = 0; x < lum.width; x++) {
-            unsigned int idx = (y * lum.width + x) * lum.bpp;
+            size_t idx = ((size_t)y * lum.width + x) * lum.bpp;
             unsigned char pixel_val = lum.data[idx];
 
             // Tile-space coordinates (continuous).
@@ -432,13 +432,13 @@ ImageData image_upsample_bilinear(const ImageData *src, int factor) {
             float xw = x - xl;
             float yw = y - yl;
 
-            int dst_idx = (j * new_width + i) * src->bpp;
+            size_t dst_idx = ((size_t)j * new_width + i) * src->bpp;
 
             for (unsigned int ch = 0; ch < src->bpp; ch++) {
-                int idx_ll = (yl * src->width + xl) * src->bpp + ch;
-                int idx_lh = (yl * src->width + xh) * src->bpp + ch;
-                int idx_hl = (yh * src->width + xl) * src->bpp + ch;
-                int idx_hh = (yh * src->width + xh) * src->bpp + ch;
+                size_t idx_ll = ((size_t)yl * src->width + xl) * src->bpp + ch;
+                size_t idx_lh = ((size_t)yl * src->width + xh) * src->bpp + ch;
+                size_t idx_hl = ((size_t)yh * src->width + xl) * src->bpp + ch;
+                size_t idx_hh = ((size_t)yh * src->width + xh) * src->bpp + ch;
 
                 double val = src->data[idx_ll] * (1 - xw) * (1 - yw) +
                              src->data[idx_lh] * xw * (1 - yw) + src->data[idx_hl] * (1 - xw) * yw +
@@ -480,7 +480,7 @@ ImageData image_downsample_boxfilter(const ImageData *src, int factor) {
 #pragma omp parallel for
     for (unsigned int j = 0; j < new_height; j++) {
         for (unsigned int i = 0; i < new_width; i++) {
-            unsigned int dst_idx = (j * new_width + i) * src->bpp;
+            size_t dst_idx = ((size_t)j * new_width + i) * src->bpp;
 
             for (unsigned int ch = 0; ch < src->bpp; ch++) {
                 double sum = 0.0;
@@ -492,7 +492,7 @@ ImageData image_downsample_boxfilter(const ImageData *src, int factor) {
                         unsigned int src_y = j * factor + dy;
 
                         if (src_x < src->width && src_y < src->height) {
-                            unsigned int src_idx = (src_y * src->width + src_x) * src->bpp + ch;
+                            size_t src_idx = ((size_t)src_y * src->width + src_x) * src->bpp + ch;
                             sum += src->data[src_idx];
                             count++;
                         }
@@ -560,7 +560,7 @@ ImageData image_add_alpha_channel(const ImageData *src, const ImageData *alpha_m
         return result;
     }
 
-    size_t num_pixels = src->width * src->height;
+    size_t num_pixels = (size_t)src->width * src->height;
 
 #pragma omp parallel for
     for (size_t i = 0; i < num_pixels; i++) {
@@ -599,7 +599,7 @@ ImageData image_expand_palette(const ImageData *src, const ColorArray *palette) 
         return result;
     }
 
-    size_t num_pixels = src->width * src->height;
+    size_t num_pixels = (size_t)src->width * src->height;
 
 #pragma omp parallel for
     for (size_t i = 0; i < num_pixels; i++) {

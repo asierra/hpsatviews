@@ -72,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   false image with exit code 0: attributes longer than usual, a data variable
   that is not packed in 8 or 16-bit integers or whose dimensions are swapped, a
   chunk of the wrong size. They are now read correctly or rejected with an error.
+- A palette path longer than 255 characters crashed `pseudocolor`, and so did
+  `-s` when the enlarged image exceeded 4 GiB.
 - The internal `rainbow` palette ended in black, so the maximum of the range
   was drawn black instead of red.
 

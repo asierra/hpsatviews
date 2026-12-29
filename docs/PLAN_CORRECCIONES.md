@@ -156,16 +156,16 @@ toca la georreferencia, así que puede publicarse sola.
 - [x] **H09 (alto).** Variable `float` o chunk corto sin deflate
       (`reader_nc.c:320`, `reader_nc_chunk.c:317`). Validar tipo, dimensiones y
       `rawsize == chunk_bytes`.
-- [ ] **H12 (medio).** Ruta de paleta de más de 255 caracteres
+- [x] **H12 (medio).** Ruta de paleta de más de 255 caracteres
       (`reader_cpt.c:150`). Usar `snprintf`.
-- [ ] **H17 (medio).** Índices de 32 bits en `image_upsample_bilinear`
+- [x] **H17 (medio).** Índices de 32 bits en `image_upsample_bilinear`
       (`image.c:435`) con salidas de más de 4 GiB. Usar `size_t`.
 
 Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
 
-- Verificado: `test_memoria.sh`; con el binario anterior, 4 archivos alterados
-  terminaban en violación de segmento y otros 2 daban una imagen falsa con
-  código 0.
+- Verificado: `test_memoria.sh`; con el binario anterior, 4 archivos alterados y la
+  paleta de ruta larga terminaban en violación de segmento, y otros 2 archivos
+  daban una imagen falsa con código 0.
   Con `-fsanitize=address,undefined`, ningún aviso en las suites que corren en CPU.
 - H08 era más amplio: un atributo numérico con varios valores, o una variable
   escalar que resulta ser un arreglo, también desbordaban. Corregido en todo el

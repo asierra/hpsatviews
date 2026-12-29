@@ -48,8 +48,8 @@ __global__ void gray_kernel(const float *data_in, unsigned char *out,
   unsigned int y = blockIdx.y * blockDim.y + threadIdx.y;
   if (x >= width || y >= height) return;
 
-  unsigned int i = y * width + x;
-  unsigned int po = i * bpp;
+  size_t i = (size_t)y * width + x;
+  size_t po = i * bpp;
   uint8_t r = 0, a = 0;
 
   float val = data_in[i];

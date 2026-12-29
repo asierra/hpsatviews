@@ -103,7 +103,7 @@ static int write_png_core(const char *filename, const ImageData *image, png_byte
   }
 
   for (unsigned int y = 0; y < image->height; y++) {
-    row_pointers[y] = image->data + (y * image->width * image->bpp);
+    row_pointers[y] = image->data + (size_t)y * image->width * image->bpp;
   }
 
   // Escribir los datos de la imagen. Medido aparte: en una escena de disco
@@ -194,7 +194,7 @@ int writer_save_png_palette(const char *filename, const ImageData *image, const 
     }
 
     // Separate indices and alpha values from the packed bpp=2 image.
-    for (size_t i = 0; i < image->width * image->height; ++i) {
+    for (size_t i = 0; i < (size_t)image->width * image->height; ++i) {
       uint8_t palette_idx = image->data[i * 2];
       uint8_t alpha = image->data[i * 2 + 1];
       
