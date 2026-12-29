@@ -188,7 +188,8 @@ Genera una vista en escala de grises del canal C13.
   Guarda en una sola ejecución tanto la salida en proyección nativa como
   la reproyectada (geográfica) — implica `-G`, no es necesario pasarlo
   por separado. El archivo reproyectado recibe el sufijo `_geo` insertado
-  antes de la extensión (ej. `out.png` → `out_geo.png`).
+  antes de la extensión (ej. `out.png` → `out_geo.png`). Con `-c` solo se
+  recorta la reproyectada; la nativa conserva la escena completa.
 
 * `-c, --clip <valor>`
   Recorta la imagen. El valor puede ser:

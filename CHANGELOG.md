@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   default is unchanged. The Item records it as `nearest: true` in
   `hpsv:enhancements`.
 
+### Changed
+
+- `gray` and `pseudocolor` with `-B -c` crop only the reprojected output and
+  keep the whole scene in the native one, as `rgb` already did. For a cropped
+  native output, use `-c` without `-B`.
+
 ### Fixed
 
 - `pseudocolor` painted saturated values as NoData. With a palette that has an

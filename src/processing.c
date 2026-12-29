@@ -426,8 +426,9 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
         bool fg_base_allocated = false;
         unsigned crop_x = 0, crop_y = 0;
 
-        // Local crop for the fixed-grid output.
-        if (cfg->has_clip && nav_loaded) {
+        // Local crop for the fixed-grid output. Under -B the clip is only for the
+        // geographic view and this one stays whole, as in rgb.
+        if (cfg->has_clip && nav_loaded && !cfg->save_both) {
             int ix, iy, iw, ih;
             reprojection_find_bounding_box(&navla_full, &navlo_full, 
                 cfg->clip_coords[0], cfg->clip_coords[1], 

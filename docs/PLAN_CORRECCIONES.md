@@ -146,8 +146,8 @@ toca la georreferencia, así que puede publicarse sola.
     salía una imagen vacía con código 0.
 - Verificado: `test_fallos.sh` (36 casos) y `test_cuda_fallos.sh`, que hace
   fallar una por una las reservas y los kernels de cuatro productos.
-- Por decidir: con `-B -c`, `rgb` deja la rejilla fija sin recortar y `gray` y
-  `pseudocolor` la recortan. Se prefiere no recortarla; falta ver si se unifica.
+- Decidido: con `-B -c` solo se recorta la geográfica. `rgb` ya lo hacía; `gray`
+  y `pseudocolor` recortaban también la rejilla fija y se igualaron.
 
 ## Fase 4. Memoria
 

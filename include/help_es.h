@@ -23,6 +23,7 @@ static const char *HPSATVIEWS_HELP =
 "  -G, --geographics   Reproyección a Lat/Lon.\n"
 "  -B, --both          Guardar el producto en proyección nativa y también el\n"
 "                      reproyectado a geográficas. El reproyectado lleva sufijo _geo.\n"
+"                      Con -c solo se recorta el reproyectado.\n"
 "      --nearest       Reproyecta con vecino más cercano, sin interpolar\n"
 "                      (por omisión: bilineal en RGB y en gray con -a).\n"
 "  -f, --full-res      Usa la resolución nativa del canal más fino como referencia\n"

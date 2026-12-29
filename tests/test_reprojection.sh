@@ -81,3 +81,17 @@ python3 -I verifica_reproyeccion.py reproj_fija.tif reproj_geo_fuera.tif
 ../bin/hpsv rgb "$C13_ANCHOR" -m ash -o reproj_ash_fija.tif
 ../bin/hpsv rgb "$C13_ANCHOR" -m ash -G --nearest -c "$CLIP_FUERA" -o reproj_ash_geo_fuera.tif
 python3 -I verifica_reproyeccion.py reproj_ash_fija.tif reproj_ash_geo_fuera.tif
+
+# -B -c: el recorte es de la vista geográfica; la rejilla fija sale completa.
+# Igual en los tres comandos: hasta la 1.2.0 gray y pseudocolor recortaban las dos.
+for cmd in "gray" "pseudocolor" "rgb -m ash"; do
+    n=${cmd%% *}
+    ../bin/hpsv $cmd "$C13_ANCHOR" -o both_fija_$n.png
+    ../bin/hpsv $cmd "$C13_ANCHOR" -G -c "$CLIP_MX" -o both_ref_$n.png
+    ../bin/hpsv $cmd "$C13_ANCHOR" -B -c "$CLIP_MX" -o both_$n.png
+    if ! cmp both_$n.png both_fija_$n.png || ! cmp both_${n}_geo.png both_ref_$n.png; then
+        echo "FAIL: $n -B -c: la fija debe salir completa y la geográfica recortada" >&2
+        exit 1
+    fi
+    echo "OK: $n -B -c recorta solo la geográfica"
+done

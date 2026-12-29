@@ -188,7 +188,8 @@ Generates a grayscale view of channel C13.
   Saves both the native fixed-grid output and the reprojected (geographic)
   output in a single run — implies `-G`, no need to pass it separately.
   The reprojected file gets a `_geo` suffix inserted before the extension
-  (e.g. `out.png` → `out_geo.png`).
+  (e.g. `out.png` → `out_geo.png`). With `-c`, only the reprojected output is
+  cropped; the native one keeps the whole scene.
 
 * `-c, --clip <value>`
   Crops the image. The value can be:
