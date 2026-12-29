@@ -51,8 +51,12 @@ static int write_png_core(const char *filename, const ImageData *image, png_byte
     return 1;
   }
 
+  // volatile: se asigna después del setjmp y se libera tras un longjmp.
+  png_bytep *volatile row_pointers = NULL;
+
   if (setjmp(png_jmpbuf(png))) {
-    LOG_ERROR("Error during libpng I/O initialization.");
+    LOG_ERROR("Error writing PNG: %s", filename);
+    free(row_pointers);
     png_destroy_write_struct(&png, &info);
     fclose(fp);
     return 1;
@@ -90,7 +94,7 @@ static int write_png_core(const char *filename, const ImageData *image, png_byte
 
   // Crear un array de punteros a las filas de la imagen.
   // Esto no copia los datos, solo crea punteros.
-  png_bytep *row_pointers = (png_bytep*)malloc(sizeof(png_bytep) * image->height);
+  row_pointers = (png_bytep*)malloc(sizeof(png_bytep) * image->height);
   if (!row_pointers) {
     LOG_FATAL("Memory allocation failed for PNG row pointers.");
     png_destroy_write_struct(&png, &info);
@@ -114,7 +118,12 @@ static int write_png_core(const char *filename, const ImageData *image, png_byte
   // Limpieza.
   free(row_pointers);
   png_destroy_write_struct(&png, &info);
-  fclose(fp);
+  // El último bloque sale del búfer de stdio aquí: con el disco lleno es donde
+  // falla, y libpng ya no se entera.
+  if (fclose(fp) != 0) {
+    LOG_ERROR("Error writing PNG: %s", filename);
+    return 1;
+  }
 
   LOG_TIMING_STAGE(TM_WRITE, elapsed, "PNG written: %s", filename);
   LOG_DEBUG("  %.0f MB de píxeles a %.0f MB/s (1 hilo, zlib nivel 1)",

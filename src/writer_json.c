@@ -85,14 +85,17 @@ JsonWriter* json_create(const char* filename) {
     return w;
 }
 
-void json_close(JsonWriter* w) {
+int json_close(JsonWriter* w) {
+    int rc = 0;
     if (w) {
         if (w->fp) {
             fprintf(w->fp, "\n}\n"); // close JSON root object
-            fclose(w->fp);
+            rc = ferror(w->fp) != 0;
+            if (fclose(w->fp) != 0) rc = 1;
         }
         free(w);
     }
+    return rc;
 }
 
 void json_begin_object(JsonWriter* w, const char* key) {

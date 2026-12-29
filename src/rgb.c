@@ -1176,10 +1176,11 @@ static bool write_output(RgbContext *ctx, const char *product_label, MetadataCon
                                            ctx->opts.scale, meta_out.geotransform);
         }
         // Pass 0,0 as the offset: it's already folded into meta_out.geotransform.
-        write_geotiff_rgb(ctx->opts.output_filename, &ctx->final_image, &meta_out, 0, 0,
-                          product_label, ctx->opts.build_cog);
+        if (write_geotiff_rgb(ctx->opts.output_filename, &ctx->final_image, &meta_out, 0, 0,
+                              product_label, ctx->opts.build_cog) != 0)
+            return false;
     } else {
-        writer_save_png(ctx->opts.output_filename, &ctx->final_image);
+        if (writer_save_png(ctx->opts.output_filename, &ctx->final_image) != 0) return false;
     }
     // The leg is told apart by do_reprojection, which the -B fixed-grid pass
     // flips off around its own call.
@@ -1503,6 +1504,18 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
         goto cleanup;
     }
 
+    // Aquí y no antes: con la navegación en device, la extensión de la escena la
+    // llena la composición.
+    if (ctx.opts.has_clip) {
+        if (!ctx.has_navigation) {
+            LOG_ERROR("Navigation required for --clip.");
+            goto cleanup;
+        }
+        if (!clip_touches_scene(ctx.opts.clip_coords, ctx.nav_lat.fmin, ctx.nav_lat.fmax,
+                                ctx.nav_lon.fmin, ctx.nav_lon.fmax))
+            goto cleanup;
+    }
+
     // -B: scale and save the fixed-grid output before reprojecting.
     if (ctx.opts.save_both) {
         if (ctx.opts.output_filename == NULL) {
@@ -1642,6 +1655,10 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
             ImageData cropped = image_crop(&ctx.final_image, ix, iy, iw, ih);
             image_destroy(&ctx.final_image);
             ctx.final_image = cropped;
+            if (cropped.data == NULL) {
+                LOG_ERROR("Failed to crop the image.");
+                goto cleanup;
+            }
 
             ctx.crop_x_offset = (unsigned)ix;
             ctx.crop_y_offset = (unsigned)iy;

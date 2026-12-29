@@ -682,7 +682,7 @@ int metadata_save_stac_item(MetadataContext *ctx, const char *filename,
     }
     json_end_object(w);   /* assets */
 
-    json_close(w);
+    int rc = json_close(w);
     free(id);
-    return 0;
+    return rc;
 }

@@ -244,6 +244,7 @@ static int finalize_cog(GDALDatasetH mem_ds, const char* filename, bool cog) {
     opts = CSLSetNameValue(opts, "NUM_THREADS", "ALL_CPUS");
 
     double t0 = omp_get_wtime();
+    CPLErrorReset();
     GDALDatasetH cog_ds = GDALCreateCopy(cog_driver, filename, mem_ds, FALSE, opts, NULL, NULL);
     LOG_TIMING_STAGE(TM_WRITE, omp_get_wtime() - t0, "%s written: %s", cog ? "COG (overviews)" : "GeoTIFF", filename);
     CSLDestroy(opts);
@@ -257,7 +258,13 @@ static int finalize_cog(GDALDatasetH mem_ds, const char* filename, bool cog) {
     int w = GDALGetRasterXSize(cog_ds);
     int h = GDALGetRasterYSize(cog_ds);
     int b = GDALGetRasterCount(cog_ds);
+    // Closing flushes: a full disk can surface only here. GDALClose() returns
+    // nothing before GDAL 3.7, so ask for the last error instead.
     GDALClose(cog_ds);
+    if (CPLGetLastErrorType() >= CE_Failure) {
+        LOG_ERROR("Error writing GeoTIFF file %s: %s", filename, CPLGetLastErrorMsg());
+        return -1;
+    }
     LOG_INFO("GeoTIFF saved: %s (%dx%d, %d band%s)", filename, w, h, b, b == 1 ? "" : "s");
     return 0;
 }

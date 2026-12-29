@@ -49,6 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `--ray-analytic` applied the full correction over clouds, which gave them a
   cream tint. It now fades it over bright pixels like `--rayleigh`, as the
   documentation already said.
+- `hpsv` returned 0 when the output could not be written: missing directory, no
+  permission, disk full. It now exits with an error, also when the STAC Item is
+  the file that fails.
+- A `-c` key that is not in the catalogue produced the whole scene, and a clip
+  that does not touch the scene an empty image, both with exit code 0. They are
+  now errors, and nothing is written.
 - The internal `rainbow` palette ended in black, so the maximum of the range
   was drawn black instead of red.
 

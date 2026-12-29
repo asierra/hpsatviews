@@ -130,15 +130,17 @@ static char* expand_filename_pattern(const char* pattern, const char* input_file
  *
  * @param parser Parsed ArgParser instance.
  * @param cfg    ProcessConfig to populate with clip bounds.
- * @return true if a valid clip region was found and applied.
+ * @return false if a clip was asked for and cannot be honoured; true otherwise,
+ *         including when there is no --clip.
  */
 static bool config_parse_clip(ArgParser* parser, ProcessConfig* cfg) {
     if (!ap_found(parser, "clip")) {
-        return false;
+        return true;
     }
     
     const char* clip_value = ap_get_str_value(parser, "clip");
     if (!clip_value || strlen(clip_value) == 0) {
+        LOG_ERROR("--clip needs a key or four coordinates.");
         return false;
     }
     
@@ -164,7 +166,9 @@ static bool config_parse_clip(ArgParser* parser, ProcessConfig* cfg) {
     GeoClip clip = buscar_clip_por_clave(clip_csv, clip_value);
     
     if (!clip.encontrado) {
-        LOG_WARN("Clip '%s' not found in %s", clip_value, clip_csv);
+        // Sin esto salía la escena completa con código 0.
+        LOG_ERROR("Clip '%s' is not in %s (see --list-clips) nor four coordinates.",
+                  clip_value, clip_csv);
         return false;
     }
     
@@ -482,7 +486,7 @@ bool config_from_argparser(ArgParser* parser, ProcessConfig* cfg) {
     }
     
     // --- Geometry ---
-    config_parse_clip(parser, cfg);
+    if (!config_parse_clip(parser, cfg)) return false;
     cfg->save_both      = ap_found(parser, "both");
     cfg->do_reprojection = ap_found(parser, "geographics") || cfg->save_both;
     cfg->reproject_nearest = ap_found(parser, "nearest");

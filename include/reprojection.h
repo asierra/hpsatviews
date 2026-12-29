@@ -53,6 +53,11 @@ typedef struct {
     double safe_gt[6];
 } ReprojPlan;
 
+/// Whether a clip [lon_min, lat_max, lon_max, lat_min] overlaps the extent of the
+/// scene. Logs an error if it does not.
+bool clip_touches_scene(const float* clip, float lat_min, float lat_max,
+                        float lon_min, float lon_max);
+
 /// Builds the reprojection plan (output size, target extent, projection params).
 /// Returns a plan with width==0 if the inputs are invalid.
 ReprojPlan reproject_build_plan(const ImageData* src_image, const DataNC* data_nc,

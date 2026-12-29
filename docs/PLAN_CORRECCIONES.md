@@ -105,8 +105,6 @@ toca la georreferencia, así que puede publicarse sola.
 - Visto de paso, sin corregir:
   - La fórmula de visibilidad del PUG deja pasar puntos hasta 0.19° más allá del
     limbo, que salen con dato (0.2 % de los píxeles de un disco completo).
-  - Un recorte que no toca la escena produce una imagen vacía con código 0; ver
-    junto con H10.
   - La huella STAC con `-c` es el recorte completo aunque la escena no lo cubra;
     ver junto con H14.
 
@@ -133,7 +131,7 @@ toca la georreferencia, así que puede publicarse sola.
 
 ## Fase 3. Fallos silenciosos
 
-- [ ] **H04 (alto). Código 0 aunque no se escriba la salida.** Se ignora el
+- [x] **H04 (alto). Código 0 aunque no se escriba la salida.** Se ignora el
       retorno de los writers en `processing.c:456-466, 629-639` y
       `rgb.c:1179-1182`. Prueba: `-o /no/existe/x.png` y `-o /dev/full`.
 - [ ] **H05 (alto). `--cuda -c` sin `-G`** no escribe nada en `daynite` ni en
@@ -142,8 +140,10 @@ toca la georreferencia, así que puede publicarse sola.
       `daynite` pierde la noche y `-G` sale de 10×10; si falla un kernel de
       Rayleigh se omite la corrección. Prueba: recorrer `FM` y `FK` con
       `falla_cuda.c` y comparar con la CPU.
-- [ ] **H10 (alto). Clave de recorte inexistente** produce la escena completa
+- [x] **H10 (alto). Clave de recorte inexistente** produce la escena completa
       con código 0 (`config.c:167`, llamada en `485`). Debe abortar.
+  - Junto con esto, un recorte que no toca la escena también es un error; antes
+    salía una imagen vacía con código 0.
 
 ## Fase 4. Memoria
 

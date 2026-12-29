@@ -14,7 +14,7 @@ typedef struct JsonWriter JsonWriter;
 
 // Lifecycle
 JsonWriter* json_create(const char* filename);
-void json_close(JsonWriter* writer);
+int json_close(JsonWriter* writer);
 
 // Structure
 void json_begin_object(JsonWriter* w, const char* key);

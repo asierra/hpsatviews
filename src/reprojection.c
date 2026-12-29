@@ -397,6 +397,16 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
 }
 
 
+bool clip_touches_scene(const float* clip, float lat_min, float lat_max,
+                        float lon_min, float lon_max) {
+    if (clip[0] < lon_max && clip[2] > lon_min && clip[3] < lat_max && clip[1] > lat_min)
+        return true;
+    LOG_ERROR("The clip lon[%.3f, %.3f] lat[%.3f, %.3f] does not touch the scene, "
+              "lon[%.3f, %.3f] lat[%.3f, %.3f].", clip[0], clip[2], clip[3], clip[1],
+              lon_min, lon_max, lat_min, lat_max);
+    return false;
+}
+
 int reprojection_find_bounding_box(const DataF* navla, const DataF* navlo,
                                    float clip_lon_min, float clip_lat_max,
                                    float clip_lon_max, float clip_lat_min,

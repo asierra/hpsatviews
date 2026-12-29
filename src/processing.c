@@ -328,7 +328,15 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
                 LOG_ERROR("Navigation required for GeoTIFF.");
                 goto cleanup;
             }
+            if (cfg->has_clip) {
+                LOG_ERROR("Navigation required for --clip.");
+                goto cleanup;
+            }
         }
+        if (cfg->has_clip &&
+            !clip_touches_scene(cfg->clip_coords, navla_full.fmin, navla_full.fmax,
+                                navlo_full.fmin, navlo_full.fmax))
+            goto cleanup;
     }
     
     // Apply gamma.
@@ -442,9 +450,14 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
             else fg_final = image_upsample_bilinear(&fg_base, cfg->scale);
             fg_final_allocated = true;
         }
+        if (!fg_final.data) {
+            LOG_ERROR("Failed to crop or scale the fixed-grid image.");
+            if (fg_base_allocated) image_destroy(&fg_base);
+            goto cleanup;
+        }
 
         LOG_INFO("Saving fixed-grid: %s", outfn);
-
+        int write_rc;
         if (is_geotiff) {
             DataNC meta_fg = c01;
             projection_output_geotransform(c01.geotransform, crop_x, crop_y,
@@ -453,17 +466,23 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
             if (is_pseudocolor && color_array) {
                 if (cfg->use_alpha) {
                     temp_image = image_expand_palette(&fg_final, color_array);
-                    write_geotiff_rgb(outfn, &temp_image, &meta_fg, 0, 0, meta_fg.product_name, cfg->build_cog);
+                    write_rc = write_geotiff_rgb(outfn, &temp_image, &meta_fg, 0, 0, meta_fg.product_name, cfg->build_cog);
                     image_destroy(&temp_image);
                 } else {
-                    write_geotiff_indexed(outfn, &fg_final, color_array, &meta_fg, 0, 0, &colormap_meta, meta_fg.product_name, cfg->build_cog);
+                    write_rc = write_geotiff_indexed(outfn, &fg_final, color_array, &meta_fg, 0, 0, &colormap_meta, meta_fg.product_name, cfg->build_cog);
                 }
             } else {
-                write_geotiff_gray(outfn, &fg_final, &meta_fg, 0, 0, meta_fg.product_name, cfg->build_cog);
+                write_rc = write_geotiff_gray(outfn, &fg_final, &meta_fg, 0, 0, meta_fg.product_name, cfg->build_cog);
             }
         } else {
-            if (is_pseudocolor && color_array) writer_save_png_palette(outfn, &fg_final, color_array);
-            else writer_save_png(outfn, &fg_final);
+            if (is_pseudocolor && color_array) write_rc = writer_save_png_palette(outfn, &fg_final, color_array);
+            else write_rc = writer_save_png(outfn, &fg_final);
+        }
+        if (write_rc != 0) {
+            LOG_ERROR("Failed to save image: %s", outfn);
+            if (fg_final_allocated) image_destroy(&fg_final);
+            if (fg_base_allocated) image_destroy(&fg_base);
+            goto cleanup;
         }
         {
             double asset_gt[6];
@@ -600,6 +619,11 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
             else geo_final = image_upsample_bilinear(&geo_base, cfg->scale);
             geo_final_allocated = true;
         }
+        if (!geo_final.data) {
+            LOG_ERROR("Failure during reprojection or its scaling.");
+            image_destroy(&geo_base);
+            goto cleanup;
+        }
 
         // If running both flows (-B), append a _geo suffix to the filename.
         char *final_outfn = (char*)outfn;
@@ -611,7 +635,7 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
         }
 
         LOG_INFO("Saving reprojected: %s", outfn);
-
+        int write_rc;
         if (is_geotiff) {
             DataNC meta_out = c01;
             meta_out.proj_code = PROJ_LATLON;
@@ -626,17 +650,23 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
             if (is_pseudocolor && color_array) {
                 if (cfg->use_alpha) {
                     temp_image = image_expand_palette(&geo_final, color_array);
-                    write_geotiff_rgb(outfn, &temp_image, &meta_out, 0, 0, meta_out.product_name, cfg->build_cog);
+                    write_rc = write_geotiff_rgb(outfn, &temp_image, &meta_out, 0, 0, meta_out.product_name, cfg->build_cog);
                     image_destroy(&temp_image);
                 } else {
-                    write_geotiff_indexed(outfn, &geo_final, color_array, &meta_out, 0, 0, &colormap_meta, meta_out.product_name, cfg->build_cog);
+                    write_rc = write_geotiff_indexed(outfn, &geo_final, color_array, &meta_out, 0, 0, &colormap_meta, meta_out.product_name, cfg->build_cog);
                 }
             } else {
-                write_geotiff_gray(outfn, &geo_final, &meta_out, 0, 0, meta_out.product_name, cfg->build_cog);
+                write_rc = write_geotiff_gray(outfn, &geo_final, &meta_out, 0, 0, meta_out.product_name, cfg->build_cog);
             }
         } else {
-            if (is_pseudocolor && color_array) writer_save_png_palette(outfn, &geo_final, color_array);
-            else writer_save_png(outfn, &geo_final);
+            if (is_pseudocolor && color_array) write_rc = writer_save_png_palette(outfn, &geo_final, color_array);
+            else write_rc = writer_save_png(outfn, &geo_final);
+        }
+        if (write_rc != 0) {
+            LOG_ERROR("Failed to save image: %s", outfn);
+            if (geo_final_allocated) image_destroy(&geo_final);
+            image_destroy(&geo_base);
+            goto cleanup;
         }
         {
             const double asset_gt[6] = {
