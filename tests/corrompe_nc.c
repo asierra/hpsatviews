@@ -7,6 +7,10 @@
  *   chunk_crudo  un chunk entero guardado sin comprimir
  * Otro producto con los mismos datos (tests/test_json.sh):
  *   lst          CMI pasa a ser LST y conserva band_id, como el NDVI
+ * Otra escena con los mismos conteos (tests/test_modos.sh):
+ *   canal_NN     dice ser el canal NN, 3 K más frío en los térmicos
+ *   l1b          CMI pasa a ser Rad, en radiancias
+ *   disco        la rejilla abarca el disco completo, con el limbo dentro
  * El archivo no se puede leer y hpsv tiene que decirlo:
  *   flotante     la variable es float, no enteros empacados
  *   dims         la variable tiene las dimensiones al revés
@@ -77,6 +81,46 @@ int main(int argc, char **argv) {
         NC(nc_rename_var(nc, var, "LST"));
         NC(nc_put_att_text(nc, var, "standard_name", 19, "surface_temperature"));
         NC(nc_put_att_text(nc, var, "units", 1, "K"));
+    } else if (strncmp(caso, "canal_", 6) == 0) {
+        const int banda = atoi(caso + 6);
+        float ao;
+        NC(nc_inq_varid(nc, "CMI", &var));
+        NC(nc_get_att_float(nc, var, "add_offset", &ao));
+        ao -= banda >= 7 ? 3.0f : 0.0f;
+        NC(nc_put_att_float(nc, var, "add_offset", NC_FLOAT, 1, &ao));
+        NC(nc_enddef(nc));
+        NC(nc_inq_varid(nc, "band_id", &var));
+        NC(nc_put_var_int(nc, var, &banda));
+    } else if (strcmp(caso, "l1b") == 0) {
+        int banda;
+        NC(nc_inq_varid(nc, "band_id", &var));
+        NC(nc_get_var_int(nc, var, &banda));
+        /* El desfase negativo deja algunas radiancias <= 0, que no tienen temperatura. */
+        const float sf = banda >= 7 ? 0.03f : 0.15f, ao = banda >= 7 ? -45.0f : 0.0f;
+        NC(nc_inq_varid(nc, "CMI", &var));
+        NC(nc_rename_var(nc, var, "Rad"));
+        NC(nc_put_att_float(nc, var, "scale_factor", NC_FLOAT, 1, &sf));
+        NC(nc_put_att_float(nc, var, "add_offset", NC_FLOAT, 1, &ao));
+        /* GDAL no lee variables escalares: verifica_modos.py las toma de aquí. */
+        const char *cal[] = {"planck_fk1", "planck_fk2", "planck_bc1", "planck_bc2", "kappa0"};
+        for (int i = 0; i < 5; i++) {
+            int esc;
+            float v;
+            NC(nc_inq_varid(nc, cal[i], &esc));
+            NC(nc_get_var_float(nc, esc, &v));
+            NC(nc_put_att_float(nc, var, cal[i], NC_FLOAT, 1, &v));
+        }
+    } else if (strcmp(caso, "disco") == 0) {
+        for (int e = 0; e < 2; e++) {
+            size_t n;
+            NC(nc_inq_dimid(nc, e ? "y" : "x", &dims[0]));
+            NC(nc_inq_dimlen(nc, dims[0], &n));
+            const float ao = e ? 0.155f : -0.155f, sf = -2.0f * ao / (float)n;
+            NC(nc_inq_varid(nc, e ? "y" : "x", &var));
+            NC(nc_put_att_float(nc, var, "scale_factor", NC_FLOAT, 1, &sf));
+            NC(nc_put_att_float(nc, var, "add_offset", NC_FLOAT, 1, &ao));
+        }
+        NC(nc_put_att_text(nc, NC_GLOBAL, "spatial_resolution", 4, "10km"));
     } else if (strcmp(caso, "flotante") == 0 || strcmp(caso, "dims") == 0) {
         const int al_reves = caso[0] == 'd';
         NC(nc_inq_dimid(nc, al_reves ? "x" : "y", &dims[0]));

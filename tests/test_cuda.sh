@@ -115,6 +115,15 @@ fi
 ../bin/hpsv gray "$ANCHOR_C13" -G -c "-100 30 -85 5" --cuda -o reproj_fuera_cuda.png
 ./compare_image.sh reproj_fuera_cuda.png reproj_fuera_cpu.png
 
+# Recorte en rejilla fija: necesita la navegación en el host, que sin -c se queda
+# en el device. Y con -G, el recorte de una RGB.
+for caso in "gray $ANCHOR_C13 -i" "rgb $ANCHOR_C01 -m truecolor --rayleigh" \
+            "rgb $ANCHOR_C01 -m daynite" "rgb $ANCHOR_C01 -m truecolor --rayleigh -G"; do
+    ../bin/hpsv $caso -c "-110 30 -90 15" -o recorte_cpu.png
+    ../bin/hpsv $caso -c "-110 30 -90 15" --cuda -o recorte_cuda.png
+    ./compare_image.sh recorte_cuda.png recorte_cpu.png
+done
+
 # Reproyección (-G) bilineal (truecolor, bpp=3): ejercita la rama bilineal del
 # reproject_kernel y el relleno de nodata fuera del disco.
 ../bin/hpsv rgb -v "$ANCHOR_C01" --mode truecolor -G -o reproj_tc_cpu.png
@@ -186,4 +195,4 @@ if [ -f /usr/local/share/lanot/images/land_lights_2016_conus.ppm ] &&
     exit 1
 fi
 
-echo "OK: salida CUDA equivalente a la ruta CPU en los 16 casos."
+echo "OK: salida CUDA equivalente a la ruta CPU en los 20 casos."
