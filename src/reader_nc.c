@@ -926,12 +926,6 @@ static void sun_angles_from_ephemeris(float la, float lo, SolarEphemeris e,
         *azimuth_out = Azimuth * 180.0 / M_PI;
 }
 
-static void compute_sun_geometry(float la, float lo, int year, int month, int day, int hour,
-                                 int min, int sec, double *zenith_out, double *azimuth_out) {
-    SolarEphemeris e = solar_ephemeris(year, month, day, hour, min, sec);
-    sun_angles_from_ephemeris(la, lo, e, zenith_out, azimuth_out);
-}
-
 /// Computes satellite viewing zenith/azimuth angle for a pixel, from the geometry between the pixel and the geostationary sub-satellite position.
 static void compute_satellite_view_angles(float pixel_lat, float pixel_lon, float sat_lon,
                                           float sat_height, double *vza_out, double *vaa_out) {
@@ -1082,6 +1076,9 @@ int compute_solar_angles_at(time_t scene_time, const DataF *navla, const DataF *
 
     double start_time = omp_get_wtime();
 
+    // The Sun is in one place for the whole scene; only the angles vary.
+    const SolarEphemeris eph = solar_ephemeris(year, month, day, hour, min, sec);
+
 // Per-pixel solar geometry calculation.
 #pragma omp parallel for
     for (size_t i = 0; i < navla->size; i++) {
@@ -1092,7 +1089,7 @@ int compute_solar_angles_at(time_t scene_time, const DataF *navla, const DataF *
             saa->data_in[i] = NonData;
         } else {
             double zen, azi;
-            compute_sun_geometry(la, lo, year, month, day, hour, min, sec, &zen, &azi);
+            sun_angles_from_ephemeris(la, lo, eph, &zen, &azi);
             sza->data_in[i] = (float)zen;
             saa->data_in[i] = (float)azi;
         }

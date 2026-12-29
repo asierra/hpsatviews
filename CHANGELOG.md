@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `gray` and `pseudocolor` with `-B -c` crop only the reprojected output and
   keep the whole scene in the native one, as `rgb` already did. For a cropped
   native output, use `-c` without `-B`.
+- The solar geometry on the CPU is about four times faster: the position of the
+  Sun was recomputed for every pixel. On a 1 km full disk it went from 6.0 to
+  1.3 s with 6 threads. It affects `--rayleigh`, `--ray-analytic` and `daynite`;
+  the output is identical. CPU timings from earlier versions are not comparable.
 
 ### Fixed
 
