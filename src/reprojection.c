@@ -129,10 +129,12 @@ ReprojPlan reproject_build_plan(const ImageData* src_image, const DataNC* data_n
 
     float target_lon_min, target_lon_max, target_lat_min, target_lat_max;
     if (clip_coords) {
-        target_lon_min = (clip_coords[0] > lon_min) ? clip_coords[0] : lon_min;
-        target_lon_max = (clip_coords[2] < lon_max) ? clip_coords[2] : lon_max;
-        target_lat_min = (clip_coords[3] > lat_min) ? clip_coords[3] : lat_min;
-        target_lat_max = (clip_coords[1] < lat_max) ? clip_coords[1] : lat_max;
+        // El recorte completo aunque rebase la escena: con esas coordenadas
+        // etiquetan la salida processing.c y rgb.c. Lo no cubierto queda NoData.
+        target_lon_min = clip_coords[0];
+        target_lon_max = clip_coords[2];
+        target_lat_min = clip_coords[3];
+        target_lat_max = clip_coords[1];
     } else {
         target_lon_min = lon_min;
         target_lon_max = lon_max;
@@ -223,10 +225,12 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
     // Target geographic extent.
     float target_lon_min, target_lon_max, target_lat_min, target_lat_max;
     if (clip_coords) {
-        target_lon_min = (clip_coords[0] > lon_min) ? clip_coords[0] : lon_min;
-        target_lon_max = (clip_coords[2] < lon_max) ? clip_coords[2] : lon_max;
-        target_lat_min = (clip_coords[3] > lat_min) ? clip_coords[3] : lat_min;
-        target_lat_max = (clip_coords[1] < lat_max) ? clip_coords[1] : lat_max;
+        // El recorte completo aunque rebase la escena: con esas coordenadas
+        // etiquetan la salida processing.c y rgb.c. Lo no cubierto queda NoData.
+        target_lon_min = clip_coords[0];
+        target_lon_max = clip_coords[2];
+        target_lat_min = clip_coords[3];
+        target_lat_max = clip_coords[1];
     } else {
         target_lon_min = lon_min;
         target_lon_max = lon_max;

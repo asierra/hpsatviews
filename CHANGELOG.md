@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   as if it were centre-based. With nearest neighbour, about half the pixels came
   from the pixel next to the right one. Not noticeable by eye, but it matters to
   anyone measuring on the GeoTIFF. On the CPU and on the GPU.
+- `-G -c` with a clip that goes beyond the scene (`mexico` on a CONUS file, for
+  example) wrote an image covering only the overlap but georeferenced it with
+  the whole clip, up to several degrees off. The output now covers the whole
+  clip, with NoData where the scene does not reach, so **its dimensions change**
+  in those cases. Clips that fit in the scene keep their size.
 - The internal `rainbow` palette ended in black, so the maximum of the range
   was drawn black instead of red.
 

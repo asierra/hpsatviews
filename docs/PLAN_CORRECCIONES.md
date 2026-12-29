@@ -1,7 +1,7 @@
 # Plan de correcciones de la auditoría
 
 Auditoría del 2026-12-29 sobre el commit `3710a86` (1.2.0). Aplicado hasta
-ahora: H03 (fase 0) y H02 (fase 1).
+ahora: H03 (fase 0), H01 y H02 (fase 1).
 
 ## Reglas de trabajo
 
@@ -83,7 +83,7 @@ toca la georreferencia, así que puede publicarse sola.
 
 ## Fase 1. Georreferencia
 
-- [ ] **H01 (crítico). `-G -c` mal etiquetado si el recorte rebasa la escena.**
+- [x] **H01 (crítico). `-G -c` mal etiquetado si el recorte rebasa la escena.**
   - Causa: `reprojection.c:132-135` y `226-229` acotan la extensión a la escena;
     `processing.c:588` y `rgb.c:1624` etiquetan con el recorte completo.
   - Evidencia: con `-c "-100 30 -85 5"` en CONUS, 4.79° de error a media imagen.

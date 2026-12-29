@@ -109,6 +109,12 @@ fi
 ../bin/hpsv gray -v "$ANCHOR_C13" -i -G --cuda -o reproj_gray_cuda.png
 ./compare_image.sh reproj_gray_cuda.png reproj_gray_cpu.png
 
+# Recorte que rebasa la escena: la extensión de salida sale de
+# reproject_build_plan(), aparte de la de la CPU, y las dos tienen que coincidir.
+../bin/hpsv gray "$ANCHOR_C13" -G -c "-100 30 -85 5" -o reproj_fuera_cpu.png
+../bin/hpsv gray "$ANCHOR_C13" -G -c "-100 30 -85 5" --cuda -o reproj_fuera_cuda.png
+./compare_image.sh reproj_fuera_cuda.png reproj_fuera_cpu.png
+
 # Reproyección (-G) bilineal (truecolor, bpp=3): ejercita la rama bilineal del
 # reproject_kernel y el relleno de nodata fuera del disco.
 ../bin/hpsv rgb -v "$ANCHOR_C01" --mode truecolor -G -o reproj_tc_cpu.png
@@ -180,4 +186,4 @@ if [ -f /usr/local/share/lanot/images/land_lights_2016_conus.ppm ] &&
     exit 1
 fi
 
-echo "OK: salida CUDA equivalente a la ruta CPU en los 15 casos."
+echo "OK: salida CUDA equivalente a la ruta CPU en los 16 casos."
