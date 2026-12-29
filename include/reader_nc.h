@@ -10,6 +10,10 @@
 
 #include "datanc.h"
 
+/// File name without its directory. Scene, satellite and product are read from
+/// here: a directory such as "l1b" or "G16" says nothing about the file.
+const char *path_basename(const char *path);
+
 /// Loads GOES ABI L1b or L2 data and metadata from a NetCDF file.
 int load_nc_sf(const char *filename, DataNC *datanc);
 

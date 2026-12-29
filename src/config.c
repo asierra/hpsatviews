@@ -6,6 +6,7 @@
  * Licensed under the GNU General Public License v3.0 (see LICENSE file).
  */
 #include "config.h"
+#include "reader_nc.h"
 #include "timing.h"
 #include "args.h"
 #include "clip_loader.h"
@@ -56,6 +57,7 @@ static char* str_replace(char *orig, const char *rep, const char *with) {
 static char* expand_filename_pattern(const char* pattern, const char* input_filename, const char* product_label) {
     if (!pattern) return NULL;
     if (!input_filename) return strdup(pattern);
+    input_filename = path_basename(input_filename);
 
     char channel[4] = "C00";
     const char* ch_ptr = strstr(input_filename, "M6C");

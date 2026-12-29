@@ -56,6 +56,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `hpsv:channels`. They now give the `standard_name` and `units` of the file. NDVI
   was also labelled as channel C03: it is now `NDVI` in the Item, in its id and in
   the generated file name, and the GeoTIFF no longer has a `band` tag.
+- Satellite, sector, product and scene were looked up in the whole path, so a
+  directory such as `L1b_G18` could make a valid file unreadable or mislabel it.
+  Only the file name counts now.
 - Counts flagged `_Unsigned = "true"` on a `short` were read as signed, so
   values above 32767 came out negative. It affects NOAA L2 files that still use
   that packing with the full 16 bits: in a 2019 AOD, 16% of the valid pixels.

@@ -180,7 +180,7 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
         // Locate channel files.
         char* dir_dup = strdup(cfg->input_file);
         const char* dirnm = dirname(dir_dup);
-        bool is_l2_product = strinstr(cfg->input_file, "CMIP");
+        bool is_l2_product = strinstr(path_basename(cfg->input_file), "CMIP");
         
         if (find_channel_filenames(dirnm, cset, is_l2_product) != 0) {
             LOG_ERROR("Could not find files in %s", dirnm);

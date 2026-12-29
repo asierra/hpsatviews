@@ -32,8 +32,14 @@
         LOG_WARN("NetCDF warning: %s", nc_strerror(e));                                            \
     }
 
+const char *path_basename(const char *path) {
+    const char *slash = path ? strrchr(path, '/') : NULL;
+    return slash ? slash + 1 : path;
+}
+
 SatelliteID detect_satellite_from_filename(const char* filename) {
     if (!filename) return SAT_UNKNOWN;
+    filename = path_basename(filename);
     
     const char* sat_ptr = strstr(filename, "_G");
     if (sat_ptr) {
@@ -59,6 +65,7 @@ SatelliteID detect_satellite_from_filename(const char* filename) {
 
 SectorID detect_sector_from_filename(const char *filename) {
     if (!filename) return SECTOR_UNKNOWN;
+    filename = path_basename(filename);
     // Mesoscale checked first: RadM1/RadM2 must not match RadC/RadF partially.
     if (strstr(filename, "RadM1") || strstr(filename, "CMIPM1")) return SECTOR_M1;
     if (strstr(filename, "RadM2") || strstr(filename, "CMIPM2")) return SECTOR_M2;
@@ -126,6 +133,7 @@ static const ProductVariable PRODUCT_VARIABLES[] = {
 
 static const ProductVariable* detect_product_variable_from_filename(const char *filename) {
     if (!filename) return NULL;
+    filename = path_basename(filename);
     for (int i = 0; PRODUCT_VARIABLES[i].variable != NULL; i++) {
         if (strstr(filename, PRODUCT_VARIABLES[i].product)) return &PRODUCT_VARIABLES[i];
     }

@@ -240,14 +240,19 @@ for recorte in "" "-c -140,60,-100,30" "-c -105,30,-90,20"; do
 done
 rm -f huella_out.tif
 
-# Un L2 que no es un canal declara lo que dice el archivo, aunque lleve band_id.
+# Un L2 que no es un canal declara lo que dice el archivo, aunque lleve band_id;
+# y el nombre de las carpetas no cambia ni el producto ni el satélite.
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 H5=$(ldd ../bin/hpsv | grep -oE 'libhdf5(_serial)?\.so' | head -1 | sed 's/^lib//; s/\.so//')
 gcc -std=gnu11 -O1 $(nc-config --cflags) corrompe_nc.c -o "$D/corrompe" -lnetcdf -l"${H5:-hdf5}"
-LST="$D/OR_ABI-L2-LSTC-M6_G16_s20242201301171_e20242201303555_c20242201304066.nc"
-cp "$C13" "$LST"; chmod u+w "$LST"; "$D/corrompe" "$LST" lst
+P="$D/L1b_G18/CMIPM1_s1"; mkdir -p "$P"
+LST="$P/OR_ABI-L2-LSTC-M6_G16_s20242201301171_e20242201303555_c20242201304066.nc"
+cp "$C13" "$P/"; cp "$C13" "$LST"; chmod u+w "$LST"; "$D/corrompe" "$LST" lst
 ../bin/hpsv gray -s -4 -j "$LST" -o "$D/lst.png" > /dev/null 2>&1
 validate "$D/hpsv_G16_2024220_1302_gray_LST.json"
+../bin/hpsv gray -s -4 -j "$P/$(basename "$C13")" -o "$D/{SAT}_{SECTOR}_{TS}.png" > /dev/null 2>&1
+[ -f "$D/$FIXED_ITEM" ] && [ -f "$D/G16_conus_20242201301.png" ] ||
+    { echo "FAIL: las carpetas cambiaron la escena:"; ls "$D"; exit 1; }
 python3 - "$D/hpsv_G16_2024220_1302_gray_LST.json" <<'LSTPY'
 import json, sys
 d = json.load(open(sys.argv[1]))

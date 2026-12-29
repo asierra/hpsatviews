@@ -6,6 +6,7 @@
  * Licensed under the GNU General Public License v3.0 (see LICENSE file).
  */
 #include "timing.h"
+#include "reader_nc.h"
 #include "metadata.h"
 #include "version.h"
 
@@ -273,7 +274,7 @@ static const char *scene_signature(const char *path) {
     id[0] = '\0';
     if (path == NULL) return id;
 
-    const char *s_pos = strstr(path, "_s");
+    const char *s_pos = strstr(path_basename(path), "_s");
     if (s_pos == NULL || strlen(s_pos) < 13) return id;
 
     snprintf(id, sizeof(id), "%.12s", s_pos + 1);

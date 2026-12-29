@@ -203,8 +203,11 @@ Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
       (`metadata.c:173-179`). Leer `units` y `standard_name`.
   - El NDVI trae `band_id` y se declaraba C03, también en el id, en el nombre
     generado y en la etiqueta `band` del GeoTIFF. Ahora es NDVI.
-- [ ] **H16 (medio).** Satélite, sector y producto se buscan en toda la ruta
+- [x] **H16 (medio).** Satélite, sector y producto se buscan en toda la ruta
       (`reader_nc.c:35-68, 130`, `config.c:61-84`). Usar el nombre base.
+  - Visto de paso, sin corregir: el sector sólo se reconoce en `Rad` y `CMIP`.
+    Los demás L2 salen sin él, y el disco completo y CONUS de un mismo minuto
+    comparten id.
 - [ ] **H18 (medio).** El tope de 10000 se aplica por eje
       (`reprojection.c:155, 251`). Escala común y `LOG_WARN`.
 - [ ] **H20 (medio).** Huecos de la suite: propiedad contra PROJ, códigos de
