@@ -1,7 +1,8 @@
 # Plan de correcciones de la auditoría
 
 Auditoría del 2026-12-29 sobre el commit `3710a86` (1.2.0). Aplicado hasta
-ahora: H03 (fase 0), H01 y H02 (fase 1).
+ahora: H03 (fase 0), H01 y H02 (fase 1), H07
+(fase 2).
 
 ## Reglas de trabajo
 
@@ -111,10 +112,14 @@ toca la georreferencia, así que puede publicarse sola.
 
 ## Fase 2. Datos
 
-- [ ] **H07 (alto). Se ignora `_Unsigned`** (`reader_nc.c:320`).
+- [x] **H07 (alto). Se ignora `_Unsigned`** (`reader_nc.c:320`).
   - Evidencia: AOD de 2019-03-01, 16 % de los válidos salen negativos. Los
     archivos revisados de 2021 en adelante ya usan `ushort`.
   - Cuidar: resolver el tipo antes del bucle, no por píxel, y `_FillValue`.
+  - El NDVI de CSPP declara `_Unsigned` por error: sus conteos son con signo.
+    Se respeta el atributo salvo que `valid_range` lo contradiga. Revisado un
+    archivo por producto, satélite, banda y año de los que hay en disco: solo
+    cambia el AOD de NOAA de 2019.
 - [ ] **H11 (alto). Signo del ángulo de dispersión en `--ray-analytic`**
       (`rayleigh.c:252`).
   - Arreglo: `cos_scat = -(mu_s*mu_v + sinθs·sinθv·cosφ)`.

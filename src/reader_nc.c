@@ -132,6 +132,33 @@ static const ProductVariable* detect_product_variable_from_filename(const char *
     return NULL;
 }
 
+/// True if a 16-bit signed variable actually holds unsigned counts.
+/* netCDF-3 has no unsigned types, so GOES files flag them with _Unsigned="true"
+ * on a `short` (NOAA L2 until about 2021, and L1b/CMI still). The flag alone is
+ * not enough: CSPP writes it on NDVI, whose counts are signed. valid_range tells
+ * them apart, because it only comes out in order under the right reading: NDVI
+ * says [-20000, 20000], while an unsigned [0, 65530] reads as [0, -6]. */
+static bool short_is_unsigned(int ncid, int varid) {
+    nc_type type;
+    size_t len = 0;
+    char flag[8] = "";
+    if (nc_inq_att(ncid, varid, "_Unsigned", &type, &len) != NC_NOERR ||
+        type != NC_CHAR || len >= sizeof(flag) ||
+        nc_get_att_text(ncid, varid, "_Unsigned", flag) != NC_NOERR ||
+        strncmp(flag, "true", 4) != 0)
+        return false;
+
+    short range[2];
+    if (nc_inq_att(ncid, varid, "valid_range", &type, &len) == NC_NOERR &&
+        type == NC_SHORT && len == 2 &&
+        nc_get_att_short(ncid, varid, "valid_range", range) == NC_NOERR &&
+        range[0] <= range[1] && (unsigned short)range[0] > (unsigned short)range[1]) {
+        LOG_DEBUG("_Unsigned ignored: valid_range [%d, %d] is signed.", range[0], range[1]);
+        return false;
+    }
+    return true;
+}
+
 /// Phase 2 - Safe identification: resolves satellite, sector, and data variable id from the filename and NetCDF contents.
 static int datanc_identify_product(int ncid, const char *filename, DataNC *datanc) {
     const ProductVariable *pv = detect_product_variable_from_filename(filename);
@@ -168,6 +195,8 @@ static int datanc_read_metadata(int ncid, int varid, DataNC *datanc, NCScaleConf
     if (nc_get_att_float(ncid, varid, "add_offset", &cfg->add_offset)) cfg->add_offset = 0.0f;
     if (nc_get_att_short(ncid, varid, "_FillValue", &cfg->fillvalue)) cfg->fillvalue = -1;
     nc_inq_vartype(ncid, varid, &cfg->var_type);
+    // Same bytes, different reading: from here on it is a ushort variable.
+    if (cfg->var_type == NC_SHORT && short_is_unsigned(ncid, varid)) cfg->var_type = NC_USHORT;
 
     if (nc_inq_varid(ncid, "t", &time_varid) == NC_NOERR) {
         double tiempo = 0.0;

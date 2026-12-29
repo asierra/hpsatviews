@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the whole clip, up to several degrees off. The output now covers the whole
   clip, with NoData where the scene does not reach, so **its dimensions change**
   in those cases. Clips that fit in the scene keep their size.
+- Counts flagged `_Unsigned = "true"` on a `short` were read as signed, so
+  values above 32767 came out negative. It affects NOAA L2 files that still use
+  that packing with the full 16 bits: in a 2019 AOD, 16% of the valid pixels.
+  Current NOAA files, CMI and L1b are unaffected, and so are the L2 files
+  produced by CSPP; its NDVI carries the flag by mistake, and is still read as
+  signed because its `valid_range` says so.
 - The internal `rainbow` palette ended in black, so the maximum of the range
   was drawn black instead of red.
 
