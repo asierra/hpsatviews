@@ -179,17 +179,22 @@ Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
 
 - [x] **H19 (medio).** Efeméride solar recalculada en cada píxel
       (`reader_nc.c:962`). Sacarla del bucle: 0.69 s a 0.17 s, PNG idéntico.
-- [ ] **H22 (bajo, probable).** `reprojection_find_bounding_box` hace 84 barridos
+- [x] **H22 (bajo, probable).** `reprojection_find_bounding_box` hace 84 barridos
       de la malla. Usar la proyección directa; comprobar que el recorte no cambia.
 
 - Medido aquí con 6 hilos: geometría solar de 0.72 a 0.17 s en CONUS y de 6.0 a
-  1.3 s en disco completo, las dos a 1 km. Salidas idénticas byte por byte.
+  1.3 s en disco completo, las dos a 1 km; `gray -c mexico` en disco completo, de
+  3.3 a 0.7 s. Salidas idénticas byte por byte.
+- H22 no usa la proyección directa: con orillas fuera de la escena o del disco no
+  da el mismo recorte. Se sigue buscando el píxel más cercano, descartando
+  bloques de la malla; `recorte_exacto.c` lo compara con la búsqueda exhaustiva.
 - Las cifras de CPU anteriores, incluida la campaña de medición y las tablas del
   README, ya no son comparables con esta versión.
 
 ## Fase 6. Metadatos y mantenimiento
 
-- [ ] **H13 (medio).** `rgb -B -c` no recorta la rejilla fija (`rgb.c:1507`).
+- [x] **H13 (medio).** `rgb -B -c` no recorta la rejilla fija (`rgb.c:1507`).
+  - Decidido que así debe ser; se igualaron `gray` y `pseudocolor` (fase 3).
 - [ ] **H14 (medio).** La huella STAC de `rgb -G` es un rectángulo
       (`rgb.c:1671`). Seguir `processing.c:668`.
 - [ ] **H15 (medio).** Los L2 sin banda se declaran `reflectance`

@@ -82,6 +82,12 @@ python3 -I verifica_reproyeccion.py reproj_fija.tif reproj_geo_fuera.tif
 ../bin/hpsv rgb "$C13_ANCHOR" -m ash -G --nearest -c "$CLIP_FUERA" -o reproj_ash_geo_fuera.tif
 python3 -I verifica_reproyeccion.py reproj_ash_fija.tif reproj_ash_geo_fuera.tif
 
+# El recorte en rejilla fija, contra una búsqueda exhaustiva del píxel más cercano.
+gcc -std=gnu11 -O2 -fopenmp -I../include recorte_exacto.c ../src/reprojection.c ../src/datanc.c \
+    ../src/image.c ../src/logger.c -o recorte_exacto.out -lm
+./recorte_exacto.out
+rm -f recorte_exacto.out
+
 # -B -c: el recorte es de la vista geográfica; la rejilla fija sale completa.
 # Igual en los tres comandos: hasta la 1.2.0 gray y pseudocolor recortaban las dos.
 for cmd in "gray" "pseudocolor" "rgb -m ash"; do

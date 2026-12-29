@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Sun was recomputed for every pixel. On a 1 km full disk it went from 6.0 to
   1.3 s with 6 threads. It affects `--rayleigh`, `--ray-analytic` and `daynite`;
   the output is identical. CPU timings from earlier versions are not comparable.
+- `-c` without `-G` finds its crop without scanning the whole navigation grid 84
+  times: a full-disk `gray -c mexico` went from 3.3 to 0.7 s. Same crop.
 
 ### Fixed
 

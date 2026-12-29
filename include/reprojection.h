@@ -11,11 +11,6 @@
 #include "datanc.h"
 #include "image.h"
 
-/// Finds the nearest-neighbor pixel for a geographic coordinate in a navigation grid.
-void reprojection_find_pixel_for_coord(const DataF* navla, const DataF* navlo,
-                                       float target_lat, float target_lon,
-                                       int* out_ix, int* out_iy);
-
 /// Computes the pixel bounding box covering a geographic domain by dense edge sampling.
 int reprojection_find_bounding_box(const DataF* navla, const DataF* navlo,
                                    float clip_lon_min, float clip_lat_max,
