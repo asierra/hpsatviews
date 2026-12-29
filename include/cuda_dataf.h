@@ -62,7 +62,7 @@ bool dataf_dev_download(const DataFDev *dev, DataF *host_out);
  * dataf_apply_gamma() (src/datanc.c): normaliza a [min,max], salida =
  * norm^(1/gamma), NonData intacto. Actualiza fmin/fmax a [0,1] cuando corre.
  * No-op para gamma==1 o rango degenerado (idéntico a la versión CPU). */
-void dataf_dev_apply_gamma(DataFDev *dev, float gamma, float min_val,
+bool dataf_dev_apply_gamma(DataFDev *dev, float gamma, float min_val,
                            float max_val);
 
 /* Vista gris a partir de un DataF residente en device: corre el kernel gray

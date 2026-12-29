@@ -173,7 +173,7 @@ fi
 ../bin/hpsv rgb -v "$ANCHOR_C01" --mode daynite -l -G --cuda -o daynite_l_cuda.png \
     2> daynite_l_cuda.log
 if ! grep -q "daynite' composite (CUDA, device-resident)" daynite_l_cuda.log ||
-     grep -q "runs on the CPU" daynite_l_cuda.log; then
+     grep -qE "runs on the CPU|on the CPU\." daynite_l_cuda.log; then
     echo "  FALLO: daynite -l --cuda no compuso en device"
     exit 1
 fi

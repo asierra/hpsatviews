@@ -383,22 +383,20 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
             LOG_INFO("Generating %s view (CUDA, device-resident)...",
                      is_pseudocolor ? "pseudocolor" : "grayscale");
             DataFDev dev = dataf_dev_upload(&c01.fdata);
-            if (dev.d_data) {
-                if (do_gamma) dataf_dev_apply_gamma(&dev, cfg->gamma[0], gmin, gmax);
+            if (dev.d_data &&
+                (!do_gamma || dataf_dev_apply_gamma(&dev, cfg->gamma[0], gmin, gmax)))
                 final_image = create_single_gray_from_dev(&dev, cfg->invert_values, cfg->use_alpha,
                                                           minmax[0], minmax[1], is_pseudocolor ? cptdata : NULL);
-                ran_on_gpu = (final_image.data != NULL);
-                dataf_dev_destroy(&dev);
-            } else {
-                // Attribute the failure to the GPU here; the NULL check below
-                // only reports the generic "Failed to create image."
-                LOG_ERROR("--cuda: uploading the %ux%u grid to the GPU failed; "
-                          "retry without --cuda to use the CPU path.",
-                          c01.fdata.width, c01.fdata.height);
+            dataf_dev_destroy(&dev);
+            ran_on_gpu = (final_image.data != NULL);
+            if (!ran_on_gpu) {
+                LOG_WARN("--cuda: the GPU failed; redoing the view on the CPU.");
+                if (do_gamma) dataf_apply_gamma(&c01.fdata, cfg->gamma[0], gmin, gmax);
             }
-        } else
+        }
 #endif
-        final_image = create_single_gray(c01.fdata, cfg->invert_values, cfg->use_alpha, minmax[0], minmax[1], is_pseudocolor ? cptdata : NULL);
+        if (!final_image.data)
+            final_image = create_single_gray(c01.fdata, cfg->invert_values, cfg->use_alpha, minmax[0], minmax[1], is_pseudocolor ? cptdata : NULL);
     } else {
         if (cfg->use_cuda)
             LOG_WARN("--cuda: not implemented for byte (int8) data; using CPU path.");
@@ -573,34 +571,15 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
         }
 
         // Reproject using the original, unaltered image.
-#ifdef HPSV_CUDA
-        ImageData geo_base = cfg->use_cuda
-            ? reproject_image_analytical_cuda(
-                  &final_image, &c01,
-                  navla_full.fmin, navla_full.fmax,
-                  navlo_full.fmin, navlo_full.fmax,
-                  c01.native_resolution_km,
-                  cfg->has_clip ? cfg->clip_coords : NULL,
-                  // gray/pseudocolor no dejan la imagen residente en device.
-                  nodata_pixel, NULL, cfg->reproject_nearest)
-            : reproject_image_analytical(
-                  &final_image, &c01,
-                  navla_full.fmin, navla_full.fmax,
-                  navlo_full.fmin, navlo_full.fmax,
-                  c01.native_resolution_km,
-                  cfg->has_clip ? cfg->clip_coords : NULL,
-                  nodata_pixel, cfg->reproject_nearest);
-        if (cfg->use_cuda && geo_base.data && !ran_on_gpu) device_partial = true;
-#else
-        ImageData geo_base = reproject_image_analytical(
+        bool geo_on_gpu = false;
+        // gray/pseudocolor no dejan la imagen residente en device: d_src = NULL.
+        ImageData geo_base = reproject_image(
             &final_image, &c01,
             navla_full.fmin, navla_full.fmax,
             navlo_full.fmin, navlo_full.fmax,
-            c01.native_resolution_km,
             cfg->has_clip ? cfg->clip_coords : NULL,
-            nodata_pixel, cfg->reproject_nearest
-        );
-#endif
+            nodata_pixel, cfg->reproject_nearest, cfg->use_cuda, NULL, &geo_on_gpu);
+        if (geo_on_gpu && !ran_on_gpu) device_partial = true;
 
         float final_lon_min, final_lon_max, final_lat_min, final_lat_max;
         if (cfg->has_clip) {

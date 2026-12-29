@@ -53,6 +53,19 @@ typedef struct {
     double safe_gt[6];
 } ReprojPlan;
 
+/**
+ * Reprojects on the GPU when use_cuda is set (and compiled in), and on the CPU
+ * otherwise or if the GPU fails. Both give the same image.
+ *
+ * @param d_src Device copy of src_image, or NULL to upload it.
+ * @param ran_on_gpu Set to whether the GPU produced the result.
+ */
+ImageData reproject_image(const ImageData* src_image, const DataNC* data_nc,
+                          float lat_min, float lat_max, float lon_min, float lon_max,
+                          const float* clip_coords, const unsigned char* nodata_pixel,
+                          bool nearest, bool use_cuda, const unsigned char* d_src,
+                          bool* ran_on_gpu);
+
 /// Whether a clip [lon_min, lat_max, lon_max, lat_min] overlaps the extent of the
 /// scene. Logs an error if it does not.
 bool clip_touches_scene(const float* clip, float lat_min, float lat_max,

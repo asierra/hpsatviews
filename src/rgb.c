@@ -415,11 +415,11 @@ static bool compose_truecolor_cuda(RgbContext *ctx, DataFDev *nav_keep_la,
                 RayleighLUTDev lut1 = rayleigh_lut_dev_load(1);
                 RayleighLUTDev lut2 = rayleigh_lut_dev_load(2);
                 if (lut1.d_table && lut2.d_table) {
-                    apply_solar_zenith_correction_dev(&b, &sza);
-                    apply_solar_zenith_correction_dev(&r, &sza);
-                    apply_solar_zenith_correction_dev(&nir, &sza);
-                    luts_rayleigh_correction_dev(&b, &sza, &vza, &raa, &lut1, &r);
-                    luts_rayleigh_correction_dev(&r, &sza, &vza, &raa, &lut2, NULL);
+                    ray_ok = apply_solar_zenith_correction_dev(&b, &sza) &&
+                             apply_solar_zenith_correction_dev(&r, &sza) &&
+                             apply_solar_zenith_correction_dev(&nir, &sza) &&
+                             luts_rayleigh_correction_dev(&b, &sza, &vza, &raa, &lut1, &r) &&
+                             luts_rayleigh_correction_dev(&r, &sza, &vza, &raa, &lut2, NULL);
                 } else {
                     ray_ok = false; // CUDA error -> fall back to CPU
                 }
@@ -461,25 +461,27 @@ static bool compose_truecolor_cuda(RgbContext *ctx, DataFDev *nav_keep_la,
             float rmin = 0.0f, rmax = range_max;
             float gmin = 0.0f, gmax = range_max;
             float bmin = 0.0f, bmax = range_max;
+            bool gamma_ok = true;
 
             if (fabsf(ctx->opts.gamma[0] - 1.0f) > 1e-6f) {
-                dataf_dev_apply_gamma(&r, ctx->opts.gamma[0], rmin, rmax);
+                gamma_ok &= dataf_dev_apply_gamma(&r, ctx->opts.gamma[0], rmin, rmax);
                 rmin = 0.0f; rmax = 1.0f;
             }
             if (fabsf(ctx->opts.gamma[1] - 1.0f) > 1e-6f) {
-                dataf_dev_apply_gamma(&g, ctx->opts.gamma[1], gmin, gmax);
+                gamma_ok &= dataf_dev_apply_gamma(&g, ctx->opts.gamma[1], gmin, gmax);
                 gmin = 0.0f; gmax = 1.0f;
             }
             if (fabsf(ctx->opts.gamma[2] - 1.0f) > 1e-6f) {
-                dataf_dev_apply_gamma(&b, ctx->opts.gamma[2], bmin, bmax);
+                gamma_ok &= dataf_dev_apply_gamma(&b, ctx->opts.gamma[2], bmin, bmax);
                 bmin = 0.0f; bmax = 1.0f;
             }
 
             // Se conserva la imagen en device: si nada la modifica en host, la
             // reproyección la consume tal cual y se ahorra el H2D de vuelta.
             unsigned char *d_img = NULL;
-            ctx->final_image = create_multiband_rgb_from_dev(
-                &r, &g, &b, rmin, rmax, gmin, gmax, bmin, bmax, &d_img);
+            if (gamma_ok)
+                ctx->final_image = create_multiband_rgb_from_dev(
+                    &r, &g, &b, rmin, rmax, gmin, gmax, bmin, bmax, &d_img);
             handled = (ctx->final_image.data != NULL);
             if (handled) {
                 ctx->d_final_image = d_img;
@@ -987,8 +989,10 @@ static bool process_geospatial(RgbContext *ctx, const RgbStrategy *strategy) {
     // navegación no se calcularía en ningún lado y fmin/fmax quedarían en cero,
     // colapsando la extensión del reproyectado. Diferir aquí algo que allá no se
     // produce es justo el error que esto evita.
-    if ((truecolor_cuda_eligible(&ctx->opts) && ctx->opts.apply_rayleigh) ||
-        daynite_cuda_eligible(&ctx->opts)) {
+    // El recorte en rejilla fija busca en la malla lat/lon de host.
+    const bool host_nav = ctx->opts.has_clip && !ctx->opts.do_reprojection;
+    if (!host_nav && ((truecolor_cuda_eligible(&ctx->opts) && ctx->opts.apply_rayleigh) ||
+                      daynite_cuda_eligible(&ctx->opts))) {
         ctx->nav_on_device = true;
         ctx->has_navigation = true;
         LOG_DEBUG("Navegación diferida a la GPU (no se calcula lat/lon en CPU).");
@@ -1444,13 +1448,27 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
         }
         // La composición cae a CPU, pero la geometría de vista y la reproyección
         // siguen usando la GPU donde aplican: decir "CPU path" a secas era falso.
-        if (!cuda_handled)
-            LOG_WARN("--cuda: this RGB composite has no GPU kernel and runs on the CPU; "
-                     "viewing geometry and reprojection still use the GPU where they apply.");
+        if (!cuda_handled) {
+            if (truecolor_cuda || daynite_cuda)
+                LOG_WARN("--cuda: the composite failed on the GPU; redoing it on the CPU.");
+            else
+                LOG_WARN("--cuda: this RGB composite has no GPU kernel and runs on the CPU; "
+                         "viewing geometry and reprojection still use the GPU where they apply.");
+        }
     }
 #endif
 
     if (!cuda_handled) {
+        // Falle donde falle la GPU, la ruta CPU necesita la malla en host.
+        if (ctx.nav_on_device) {
+            if (compute_navigation_nc(rgb_ref_filename(&ctx), &ctx.nav_lat, &ctx.nav_lon) != 0) {
+                LOG_ERROR("CPU fallback: could not compute navigation.");
+                goto cleanup;
+            }
+            ctx.nav_on_device = false;
+        }
+        ctx.final_image_touched = true; // el espejo en device ya no vale
+        image_destroy(&ctx.final_image); // lado diurno de un daynite a medias
         LOG_INFO("Generating '%s' composite...", strategy->mode_name);
         if (!strategy->composer_func(&ctx)) {
             LOG_ERROR("Failed to generate RGB composite.");
@@ -1599,35 +1617,21 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
         if (d_src) {
             LOG_INFO("Reprojection reuses the device-resident composite (no H2D).");
         }
-        ImageData reprojected = cfg->use_cuda
-            ? reproject_image_analytical_cuda(
-                  &ctx.final_image, &ctx.channels[ctx.ref_channel_idx], ctx.nav_lat.fmin,
-                  ctx.nav_lat.fmax, ctx.nav_lon.fmin, ctx.nav_lon.fmax,
-                  ctx.channels[ctx.ref_channel_idx].native_resolution_km,
-                  ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel, d_src,
-                  cfg->reproject_nearest)
-            : reproject_image_analytical(
-                  &ctx.final_image, &ctx.channels[ctx.ref_channel_idx], ctx.nav_lat.fmin,
-                  ctx.nav_lat.fmax, ctx.nav_lon.fmin, ctx.nav_lon.fmax,
-                  ctx.channels[ctx.ref_channel_idx].native_resolution_km,
-                  ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel,
-                  cfg->reproject_nearest);
 #else
-        ImageData reprojected = reproject_image_analytical(
+        const unsigned char *d_src = NULL;
+#endif
+        bool geo_on_gpu = false;
+        ImageData reprojected = reproject_image(
             &ctx.final_image, &ctx.channels[ctx.ref_channel_idx], ctx.nav_lat.fmin,
             ctx.nav_lat.fmax, ctx.nav_lon.fmin, ctx.nav_lon.fmax,
-            ctx.channels[ctx.ref_channel_idx].native_resolution_km,
             ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel,
-            cfg->reproject_nearest);
-#endif
+            cfg->reproject_nearest, cfg->use_cuda, d_src, &geo_on_gpu);
 
         if (reprojected.data == NULL) {
             LOG_ERROR("Failure during reprojection.");
             goto cleanup;
         }
-#ifdef HPSV_CUDA
-        if (cfg->use_cuda) ctx.device_used = true;
-#endif
+        if (geo_on_gpu) ctx.device_used = true;
 
         image_destroy(&ctx.final_image);
         ctx.final_image = reprojected;

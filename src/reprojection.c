@@ -11,6 +11,9 @@
 #include "reader_nc.h"
 #include "logger.h"
 #include "timing.h"
+#ifdef HPSV_CUDA
+#include "cuda_reproject.h"
+#endif
 #include <float.h>
 #include <limits.h>
 #include <stddef.h>
@@ -396,6 +399,31 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
     return geo_image;
 }
 
+
+ImageData reproject_image(const ImageData* src_image, const DataNC* data_nc,
+                          float lat_min, float lat_max, float lon_min, float lon_max,
+                          const float* clip_coords, const unsigned char* nodata_pixel,
+                          bool nearest, bool use_cuda, const unsigned char* d_src,
+                          bool* ran_on_gpu) {
+    ImageData out = {0};
+    *ran_on_gpu = false;
+#ifdef HPSV_CUDA
+    if (use_cuda) {
+        out = reproject_image_analytical_cuda(src_image, data_nc, lat_min, lat_max, lon_min, lon_max,
+                                              data_nc->native_resolution_km, clip_coords,
+                                              nodata_pixel, d_src, nearest);
+        if (out.data) *ran_on_gpu = true;
+        else LOG_WARN("--cuda: the reprojection failed on the GPU; redoing it on the CPU.");
+    }
+#else
+    (void)use_cuda; (void)d_src;
+#endif
+    if (!out.data)
+        out = reproject_image_analytical(src_image, data_nc, lat_min, lat_max, lon_min, lon_max,
+                                         data_nc->native_resolution_km, clip_coords,
+                                         nodata_pixel, nearest);
+    return out;
+}
 
 bool clip_touches_scene(const float* clip, float lat_min, float lat_max,
                         float lon_min, float lon_max) {

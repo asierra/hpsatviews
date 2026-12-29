@@ -134,9 +134,9 @@ toca la georreferencia, así que puede publicarse sola.
 - [x] **H04 (alto). Código 0 aunque no se escriba la salida.** Se ignora el
       retorno de los writers en `processing.c:456-466, 629-639` y
       `rgb.c:1179-1182`. Prueba: `-o /no/existe/x.png` y `-o /dev/full`.
-- [ ] **H05 (alto). `--cuda -c` sin `-G`** no escribe nada en `daynite` ni en
+- [x] **H05 (alto). `--cuda -c` sin `-G`** no escribe nada en `daynite` ni en
       `truecolor --rayleigh` (`rgb.c:990, 1638`): la malla no está en host.
-- [ ] **H06 (alto). El fallback de CUDA da imágenes erróneas.** Sin VRAM,
+- [x] **H06 (alto). El fallback de CUDA da imágenes erróneas.** Sin VRAM,
       `daynite` pierde la noche y `-G` sale de 10×10; si falla un kernel de
       Rayleigh se omite la corrección. Prueba: recorrer `FM` y `FK` con
       `falla_cuda.c` y comparar con la CPU.
@@ -144,6 +144,10 @@ toca la georreferencia, así que puede publicarse sola.
       con código 0 (`config.c:167`, llamada en `485`). Debe abortar.
   - Junto con esto, un recorte que no toca la escena también es un error; antes
     salía una imagen vacía con código 0.
+- Verificado: `test_fallos.sh` (36 casos) y `test_cuda_fallos.sh`, que hace
+  fallar una por una las reservas y los kernels de cuatro productos.
+- Por decidir: con `-B -c`, `rgb` deja la rejilla fija sin recortar y `gray` y
+  `pseudocolor` la recortan. Se prefiere no recortarla; falta ver si se unifica.
 
 ## Fase 4. Memoria
 

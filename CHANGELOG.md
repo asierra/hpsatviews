@@ -55,6 +55,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A `-c` key that is not in the catalogue produced the whole scene, and a clip
   that does not touch the scene an empty image, both with exit code 0. They are
   now errors, and nothing is written.
+- `--cuda -c` without `-G` wrote nothing in `daynite` and in `truecolor
+  --rayleigh`.
+- When the GPU failed halfway, usually for lack of memory, the run could end
+  with a wrong image: `daynite` without its night side, a 10×10 reprojection, a
+  true colour without its Rayleigh correction. Whatever step fails is now redone
+  on the CPU, with a warning. `gray` and `pseudocolor`, which used to stop, do
+  the same.
 - The internal `rainbow` palette ended in black, so the maximum of the range
   was drawn black instead of red.
 

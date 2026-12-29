@@ -194,14 +194,14 @@ __global__ void gamma_kernel(float *data, size_t n, float min_val, float range,
   data[i] = powf(norm, inv_gamma);
 }
 
-extern "C" void dataf_dev_apply_gamma(DataFDev *dev, float gamma, float min_val,
+extern "C" bool dataf_dev_apply_gamma(DataFDev *dev, float gamma, float min_val,
                                       float max_val) {
-  if (!dev || !dev->d_data) return;
+  if (!dev || !dev->d_data) return false;
 
   /* Mismos cortocircuitos que la versión CPU: gamma==1 y rango degenerado. */
-  if (fabsf(gamma - 1.0f) < 1e-6f) return;
+  if (fabsf(gamma - 1.0f) < 1e-6f) return true;
   float range = max_val - min_val;
-  if (range <= 0.0f || IS_NONDATA(min_val)) return;
+  if (range <= 0.0f || IS_NONDATA(min_val)) return true;
 
   float inv_gamma = 1.0f / gamma;
   unsigned int block = 256;
@@ -226,11 +226,12 @@ extern "C" void dataf_dev_apply_gamma(DataFDev *dev, float gamma, float min_val,
 
   if (e != cudaSuccess) {
     LOG_ERROR("dataf_dev_apply_gamma: %s", cudaGetErrorString(e));
-    return;
+    return false;
   }
   LOG_TIMING_STAGE(TM_ENHANCE, ms / 1000.0, "Gamma (CUDA, device-resident)");
 
   /* Tras gamma el rango normalizado es [0,1], igual que la versión CPU. */
   dev->fmin = 0.0f;
   dev->fmax = 1.0f;
+  return true;
 }

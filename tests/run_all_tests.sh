@@ -102,6 +102,7 @@ run_test_suite "Fast NetCDF read" "test_fastread.sh"   "$SCRIPT_DIR"
 # Se salta (y se reporta como saltada) si el binario no tiene CUDA o no hay GPU;
 # con CUDA=1 en el entorno, saltarse es un fallo.
 run_test_suite "CUDA vs CPU"    "test_cuda.sh"         "$SCRIPT_DIR"
+run_test_suite "Fallos de la GPU" "test_cuda_fallos.sh" "$SCRIPT_DIR"
 
 # Resumen final
 echo "========================================"

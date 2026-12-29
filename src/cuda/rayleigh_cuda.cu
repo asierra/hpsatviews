@@ -158,9 +158,9 @@ __global__ void solar_zenith_kernel(float *data, const float *sza, size_t n,
   }
 }
 
-extern "C" void apply_solar_zenith_correction_dev(DataFDev *data,
+extern "C" bool apply_solar_zenith_correction_dev(DataFDev *data,
                                                   const DataFDev *sza) {
-  if (!data || !sza || !data->d_data || !sza->d_data) return;
+  if (!data || !sza || !data->d_data || !sza->d_data) return false;
 
   unsigned int block = 256;
   unsigned int grid = (unsigned int)((data->size + block - 1) / block);
@@ -183,9 +183,10 @@ extern "C" void apply_solar_zenith_correction_dev(DataFDev *data,
   cudaEventDestroy(t1);
   if (e != cudaSuccess) {
     LOG_ERROR("apply_solar_zenith_correction_dev: %s", cudaGetErrorString(e));
-    return;
+    return false;
   }
   LOG_TIMING_STAGE(TM_CORRECT, ms / 1000.0, "Solar zenith correction (CUDA, device-resident)");
+  return true;
 }
 
 /* ---- Rayleigh LUT correction --------------------------------------------- */
@@ -242,16 +243,16 @@ __global__ void rayleigh_lut_kernel(float *img, const float *sza,
   img[i] = val;
 }
 
-extern "C" void luts_rayleigh_correction_dev(DataFDev *img, const DataFDev *sza,
+extern "C" bool luts_rayleigh_correction_dev(DataFDev *img, const DataFDev *sza,
                                              const DataFDev *vza,
                                              const DataFDev *raa,
                                              const RayleighLUTDev *lut,
                                              const DataFDev *redband) {
   if (!img || !sza || !vza || !raa || !lut || !img->d_data || !lut->d_table)
-    return;
+    return false;
   if (img->size != sza->size || img->size != vza->size || img->size != raa->size) {
     LOG_ERROR("luts_rayleigh_correction_dev: geometry size mismatch.");
-    return;
+    return false;
   }
 
   const float *d_red = (redband && redband->d_data && redband->size == img->size)
@@ -277,7 +278,7 @@ extern "C" void luts_rayleigh_correction_dev(DataFDev *img, const DataFDev *sza,
   cudaEventDestroy(t1);
   if (e != cudaSuccess) {
     LOG_ERROR("luts_rayleigh_correction_dev: %s", cudaGetErrorString(e));
-    return;
+    return false;
   }
   /* Se reporta el canal para poder parear con el [PERF] por canal del CPU
    * ("Rayleigh LUT C%02d (%zu px)", src/rayleigh.c). El conteo NO es el mismo:
@@ -287,4 +288,5 @@ extern "C" void luts_rayleigh_correction_dev(DataFDev *img, const DataFDev *sza,
    * device exigiría una reducción que perturbaría lo que se está midiendo. */
   LOG_TIMING_STAGE(TM_CORRECT, ms / 1000.0, "Rayleigh LUT C%02d (%zu px grid, CUDA, device-resident)",
              lut->channel, img->size);
+  return true;
 }

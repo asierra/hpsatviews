@@ -13,6 +13,7 @@
 #define HPSATVIEWS_CUDA_RAYLEIGH_H_
 
 #include "cuda_dataf.h"
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -41,14 +42,14 @@ void rayleigh_lut_dev_destroy(RayleighLUTDev *lut);
 /* Corrección por ángulo cenital solar, in place sobre un DataFDev. Réplica de
  * apply_solar_zenith_correction() (src/truecolor.c) sin la reducción min/max
  * (no se usa en truecolor). */
-void apply_solar_zenith_correction_dev(DataFDev *data, const DataFDev *sza);
+bool apply_solar_zenith_correction_dev(DataFDev *data, const DataFDev *sza);
 
 /* Corrección Rayleigh LUT, in place sobre img (device). Réplica de
  * luts_rayleigh_correction() (src/rayleigh.c): night mask, clamp de ángulos,
  * lookup trilineal, taper 70–88°, relajación por nubes con redband (>=0.20).
  * redband puede ser NULL (canal sin relajación). No recalcula fmin/fmax (fijo
  * en truecolor). */
-void luts_rayleigh_correction_dev(DataFDev *img, const DataFDev *sza,
+bool luts_rayleigh_correction_dev(DataFDev *img, const DataFDev *sza,
                                   const DataFDev *vza, const DataFDev *raa,
                                   const RayleighLUTDev *lut,
                                   const DataFDev *redband);
