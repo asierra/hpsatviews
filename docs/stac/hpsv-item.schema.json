@@ -100,7 +100,8 @@
               "name": { "type": "string" },
               "quantity": {
                 "type": "string",
-                "enum": ["reflectance", "brightness_temperature", "raw_counts", "index"]
+                "minLength": 1,
+                "description": "reflectance o brightness_temperature en un canal de ABI, raw_counts en un producto de categorías; en los demás L2, el standard_name que declara el archivo."
               },
               "min": { "type": "number" },
               "max": { "type": "number" },

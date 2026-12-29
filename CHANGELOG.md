@@ -52,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The STAC footprint of `rgb -G` was the whole rectangle, including the corners
   with no data; it now follows the limb, as `gray` and `pseudocolor` already did.
   In all three, with `-G -c` it is the part of the clip the scene covers.
+- L2 products that are not an ABI channel were declared as `reflectance` in
+  `hpsv:channels`. They now give the `standard_name` and `units` of the file. NDVI
+  was also labelled as channel C03: it is now `NDVI` in the Item, in its id and in
+  the generated file name, and the GeoTIFF no longer has a `band` tag.
 - Counts flagged `_Unsigned = "true"` on a `short` were read as signed, so
   values above 32767 came out negative. It affects NOAA L2 files that still use
   that packing with the full 16 bits: in a 2019 AOD, 16% of the valid pixels.

@@ -538,7 +538,8 @@ diseño propio; el Item lo sustituye.
   dónde se publicará el archivo; el indizador completa el grafo.
 * **Los rangos físicos viven en `hpsv:channels`, no en `raster:bands`** de un
   activo. Los activos son renderizaciones de 8 bits; colgarles estadísticas en
-  kelvin afirmaría algo falso que ningún validador atraparía.
+  kelvin afirmaría algo falso que ningún validador atraparía. Los productos L2 que
+  no son un canal de ABI llevan el `standard_name` y las `units` del archivo.
 * `hpsv:product` sólo aparece en productos L2 (CMIP, ACHA, ACHT, ACTP, CTP, LST,
   SST) o cuando se da `-N`; los archivos L1b de radiancia no tienen identidad de
   producto distinta del canal.

@@ -81,8 +81,10 @@ typedef struct {
   Level level;
   const char* varname;
   const char* product_name; ///< L2 product code (e.g. "ACHA", "CMIP"); NULL for L1b or unrecognized products
+  char quantity[96]; ///< standard_name of an L2 product; empty for channels
+  char units[16];    ///< units of an L2 product; empty for channels
   time_t timestamp;
-  unsigned char band_id;
+  unsigned char band_id; ///< ABI channel of radiance or CMI; 0 for any other product
   float native_resolution_km; ///< Native ABI band resolution in km (0 if unknown)
   
   double geotransform[6]; ///< [TopLeftX, PixelW, RotX, TopLeftY, RotY, PixelH]

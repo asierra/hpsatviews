@@ -240,6 +240,25 @@ for recorte in "" "-c -140,60,-100,30" "-c -105,30,-90,20"; do
 done
 rm -f huella_out.tif
 
+# Un L2 que no es un canal declara lo que dice el archivo, aunque lleve band_id.
+D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
+H5=$(ldd ../bin/hpsv | grep -oE 'libhdf5(_serial)?\.so' | head -1 | sed 's/^lib//; s/\.so//')
+gcc -std=gnu11 -O1 $(nc-config --cflags) corrompe_nc.c -o "$D/corrompe" -lnetcdf -l"${H5:-hdf5}"
+LST="$D/OR_ABI-L2-LSTC-M6_G16_s20242201301171_e20242201303555_c20242201304066.nc"
+cp "$C13" "$LST"; chmod u+w "$LST"; "$D/corrompe" "$LST" lst
+../bin/hpsv gray -s -4 -j "$LST" -o "$D/lst.png" > /dev/null 2>&1
+validate "$D/hpsv_G16_2024220_1302_gray_LST.json"
+python3 - "$D/hpsv_G16_2024220_1302_gray_LST.json" <<'LSTPY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+c = d["properties"]["hpsv:channels"][0]
+if (c["name"], c["quantity"], c["unit"]) != ("LST", "surface_temperature", "K"):
+    sys.exit("FAIL: LST declarada como %s" % c)
+if any("eo:bands" in a for a in d["assets"].values()):
+    sys.exit("FAIL: LST declara eo:bands")
+print("OK: un L2 sin canal declara su standard_name y sus unidades")
+LSTPY
+
 # Procedencia de un producto a medida: la expresion ES la combinacion de bandas,
 # y --minmax cambia el resultado. Ninguno de los dos se registraba en rgb.
 ../bin/hpsv rgb -v -m custom --expr "C15-C13; C14-C11; C13" -s -4 -j \

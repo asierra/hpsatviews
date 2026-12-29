@@ -5,6 +5,8 @@
  *   sweep        sweep_angle_axis de 4000 caracteres
  *   res          spatial_resolution de 4000 caracteres
  *   chunk_crudo  un chunk entero guardado sin comprimir
+ * Otro producto con los mismos datos (tests/test_json.sh):
+ *   lst          CMI pasa a ser LST y conserva band_id, como el NDVI
  * El archivo no se puede leer y hpsv tiene que decirlo:
  *   flotante     la variable es float, no enteros empacados
  *   dims         la variable tiene las dimensiones al revés
@@ -70,6 +72,11 @@ int main(int argc, char **argv) {
         for (int i = 0; i < 1000; i++) muchos[i] = 1.0f;
         NC(nc_inq_varid(nc, "CMI", &var));
         NC(nc_put_att_float(nc, var, "scale_factor", NC_FLOAT, 1000, muchos));
+    } else if (strcmp(caso, "lst") == 0) {
+        NC(nc_inq_varid(nc, "CMI", &var));
+        NC(nc_rename_var(nc, var, "LST"));
+        NC(nc_put_att_text(nc, var, "standard_name", 19, "surface_temperature"));
+        NC(nc_put_att_text(nc, var, "units", 1, "K"));
     } else if (strcmp(caso, "flotante") == 0 || strcmp(caso, "dims") == 0) {
         const int al_reves = caso[0] == 'd';
         NC(nc_inq_dimid(nc, al_reves ? "x" : "y", &dims[0]));

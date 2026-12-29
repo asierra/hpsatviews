@@ -540,7 +540,8 @@ this flag wrote a sidecar of our own design; the Item replaces it.
   where the file will be published; the indexer completes the graph.
 * **Physical ranges live in `hpsv:channels`, not in `raster:bands`** of an asset.
   The assets are 8-bit renderings; hanging kelvin statistics off them would
-  assert something false that no validator would catch.
+  assert something false that no validator would catch. L2 products that are not
+  an ABI channel give the `standard_name` and `units` of the file.
 * `hpsv:product` only appears for L2 products (CMIP, ACHA, ACHT, ACTP, CTP, LST,
   SST) or when `-N` is given; L1b radiance files have no product identity
   distinct from the channel.

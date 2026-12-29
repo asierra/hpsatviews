@@ -199,8 +199,10 @@ Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
       (`rgb.c:1671`). Seguir `processing.c:668`.
   - Con `-G -c`, en los tres comandos, la huella es la parte del recorte que
     cubre la escena. `verifica_huella.py` la compara con los píxeles con datos.
-- [ ] **H15 (medio).** Los L2 sin banda se declaran `reflectance`
+- [x] **H15 (medio).** Los L2 sin banda se declaran `reflectance`
       (`metadata.c:173-179`). Leer `units` y `standard_name`.
+  - El NDVI trae `band_id` y se declaraba C03, también en el id, en el nombre
+    generado y en la etiqueta `band` del GeoTIFF. Ahora es NDVI.
 - [ ] **H16 (medio).** Satélite, sector y producto se buscan en toda la ruta
       (`reader_nc.c:35-68, 130`, `config.c:61-84`). Usar el nombre base.
 - [ ] **H18 (medio).** El tope de 10000 se aplica por eje

@@ -295,7 +295,16 @@ static int datanc_read_metadata(int ncid, int varid, DataNC *datanc, NCScaleConf
             datanc->timestamp = (time_t)(946728000 + (long)tiempo);
     }
 
-    if (nc_inq_varid(ncid, "band_id", &band_varid) == NC_NOERR) {
+    // Only radiances and CMI are a channel. NDVI also carries band_id, with the
+    // channels it was derived from, and used to be labelled C03 because of it.
+    const bool is_channel = datanc->level == LEVEL_L1b || strcmp(datanc->varname, "CMI") == 0;
+    if (!is_channel) {
+        if (get_att_str(ncid, varid, "standard_name", datanc->quantity,
+                        sizeof(datanc->quantity)) != NC_NOERR)
+            datanc->quantity[0] = '\0';
+        if (get_att_str(ncid, varid, "units", datanc->units, sizeof(datanc->units)) != NC_NOERR)
+            datanc->units[0] = '\0';
+    } else if (nc_inq_varid(ncid, "band_id", &band_varid) == NC_NOERR) {
         double bid = 0.0;
         if (get_var_first(ncid, band_varid, &bid) == NC_NOERR)
             datanc->band_id = (uint8_t)bid;

@@ -46,7 +46,7 @@ typedef struct {
 
 typedef struct {
     char name[16];          // "C13", "Red", etc.
-    char quantity[32];      // "brightness_temperature", "reflectance"
+    char quantity[96];      // "brightness_temperature", "reflectance", or the L2 standard_name
     double min;
     double max;
     char unit[16];          // "K", "percent", etc.
@@ -170,7 +170,13 @@ void metadata_from_nc(MetadataContext *ctx, const DataNC *nc) {
             ch->min = nc->fdata.fmin;
             ch->max = nc->fdata.fmax;
             
-            if (nc->band_id >= 7) {
+            if (nc->band_id == 0) {
+                // Not a channel: what the file says it is, or at least its variable.
+                snprintf(ch->quantity, sizeof(ch->quantity), "%s",
+                         nc->quantity[0] ? nc->quantity : nc->varname);
+                snprintf(ch->unit, sizeof(ch->unit), "%s",
+                         strcmp(nc->units, "1") == 0 ? "unitless" : nc->units);
+            } else if (nc->band_id >= 7) {
                 strncpy(ch->quantity, "brightness_temperature", sizeof(ch->quantity) - 1);
                 strncpy(ch->unit, "K", sizeof(ch->unit) - 1);
             } else {
