@@ -20,4 +20,16 @@ __device__ __forceinline__ bool is_nondata_dev(float x) {
   return (x >= 1.0e+30f) || isnan(x) || isinf(x);
 }
 
+/* Salta a la etiqueta cleanup de la función si falla la llamada. Usa LOG_ERROR,
+ * así que el .cu debe incluir logger.h. */
+#define CUDA_CHECK(call)                                                     \
+  do {                                                                       \
+    cudaError_t err__ = (call);                                              \
+    if (err__ != cudaSuccess) {                                             \
+      LOG_ERROR("CUDA error en %s:%d: %s", __FILE__, __LINE__,               \
+                cudaGetErrorString(err__));                                  \
+      goto cleanup;                                                          \
+    }                                                                        \
+  } while (0)
+
 #endif /* HPSV_CUDA_COMMON_CUH_ */

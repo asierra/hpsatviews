@@ -27,16 +27,6 @@ extern "C" {
 #define HPSV_PI2 (2.0 * HPSV_PI)
 #define HPSV_PIM 1.57079632679489661923
 
-#define CUDA_CHECK(call)                                                     \
-  do {                                                                       \
-    cudaError_t err__ = (call);                                              \
-    if (err__ != cudaSuccess) {                                             \
-      LOG_ERROR("CUDA error en %s:%d: %s", __FILE__, __LINE__,               \
-                cudaGetErrorString(err__));                                  \
-      goto cleanup;                                                          \
-    }                                                                        \
-  } while (0)
-
 /* ---- geometría fusionada en float ----------------------------------------
  * Port de sun_angles_from_ephemeris + compute_satellite_view_angles +
  * compute_relative_azimuth en un solo kernel y en precisión simple. Escribe

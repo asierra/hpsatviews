@@ -74,6 +74,8 @@ typedef struct {
     double ha_base;  ///< hour angle minus the pixel longitude term
 } SolarEphemeris;
 
+SolarEphemeris solar_ephemeris(time_t scene_time);
+
 /// Reads the scan time from a GOES L1b/L2 file and returns the time-only solar
 /// ephemeris. Returns 0 on success.
 int reader_solar_ephemeris_from_file(const char *filename, SolarEphemeris *out);

@@ -18,6 +18,7 @@
 
 #include "cuda_dataf.h"
 #include "daynight_mask.h"
+#include "reader_nc.h"
 #include <stdbool.h>
 
 #ifdef __cplusplus
@@ -38,11 +39,11 @@ bool create_nocturnal_pseudocolor_dev(const DataFDev *temp,
 
 /* Máscara día/noche (1 bpp: 255 = noche, 0 = día, intermedio = penumbra).
  * Réplica de create_daynight_mask() (src/daynight_mask.c). La efeméride se
- * calcula en host con solar_ephemeris_precompute() y llega como escalares, igual
+ * calcula en host con solar_ephemeris() y llega como escalares, igual
  * que hace la ruta CPU, para que ambas partan de los mismos números.
  * dnratio recibe el porcentaje de píxeles diurnos, como la versión CPU. */
 bool create_daynight_mask_dev(const DataFDev *temp, const DataFDev *navla,
-                              const DataFDev *navlo, const SolarEphemeris_dn *eph,
+                              const DataFDev *navlo, const SolarEphemeris *eph,
                               float max_temp, unsigned char **d_mask,
                               float *dnratio);
 

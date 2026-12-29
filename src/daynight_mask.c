@@ -9,6 +9,7 @@
 #include "datanc.h"
 #include "image.h"
 #include "logger.h"
+#include "reader_nc.h"
 #include "timing.h"
 #include <math.h>
 #include <omp.h>
@@ -17,83 +18,14 @@
 #include <time.h>
 
 
-// Time-dependent solar ephemeris (constant for all pixels in one image)
-
-
-SolarEphemeris_dn solar_ephemeris_precompute(time_t timestamp) {
-    SolarEphemeris_dn eph;
-    struct tm ts;
-    gmtime_r(&timestamp, &ts);
-    int Year = ts.tm_year + 1900;
-    int Month = ts.tm_mon + 1;
-    int Day = ts.tm_mday;
-    double UT = ts.tm_hour + (ts.tm_min / 60.0) + (ts.tm_sec / 3600.0);
-
-    int yt, mt;
-    if (Month <= 2) {
-        mt = Month + 12;
-        yt = Year - 1;
-    } else {
-        mt = Month;
-        yt = Year;
-    }
-
-    double t = (double)((int)(365.25 * (double)(yt - 2000)) + (int)(30.6001 * (double)(mt + 1)) -
-                        (int)(0.01 * (double)(yt)) + Day) +
-               0.0416667 * UT - 21958.0;
-    double Dt = 96.4 + 0.00158 * t;
-    double te = t + 1.1574e-5 * Dt;
-
-    double wte = 0.0172019715 * te;
-    double s1 = sin(wte);
-    double c1 = cos(wte);
-    double s2 = 2.0 * s1 * c1;
-    double c2 = (c1 + s1) * (c1 - s1);
-    double s3 = s2 * c1 + c2 * s1;
-    double c3 = c2 * c1 - s2 * s1;
-
-    double L = 1.7527901 + 1.7202792159e-2 * te + 3.33024e-2 * s1 - 2.0582e-3 * c1 +
-               3.512e-4 * s2 - 4.07e-5 * c2 + 5.2e-6 * s3 - 9e-7 * c3 -
-               8.23e-5 * s1 * sin(2.92e-5 * te) +
-               1.27e-5 * sin(1.49e-3 * te - 2.337) + 1.21e-5 * sin(4.31e-3 * te + 3.065) +
-               2.33e-5 * sin(1.076e-2 * te - 1.533) + 3.49e-5 * sin(1.575e-2 * te - 2.358) +
-               2.67e-5 * sin(2.152e-2 * te + 0.074) + 1.28e-5 * sin(3.152e-2 * te + 1.547) +
-               3.14e-5 * sin(2.1277e-1 * te - 0.488);
-
-    double nu = 9.282e-4 * te - 0.8;
-    double Dlam = 8.34e-5 * sin(nu);
-    double lambda = L + M_PI + Dlam;
-    double epsi = 4.089567e-1 - 6.19e-9 * te + 4.46e-5 * cos(nu);
-
-    double sl = sin(lambda);
-    double cl = cos(lambda);
-    double se = sin(epsi);
-    double ce = sqrt(1 - se * se);
-
-    double RightAscension = atan2(sl * ce, cl);
-    if (RightAscension < 0.0)
-        RightAscension += 2 * M_PI;
-
-    double Declination = asin(sl * se);
-
-    eph.t = t;
-    eph.RightAscension = RightAscension;
-    eph.sd = sin(Declination);
-    eph.cd = sqrt(1 - eph.sd * eph.sd);
-    eph.Dlam = Dlam;
-    eph.hour_angle_base = 1.7528311 + 6.300388099 * t - RightAscension + 0.92 * Dlam;
-
-    return eph;
-}
-
 // Per-pixel sin(elevation) using precomputed ephemeris.
 // Returns sin(solar_elevation) = cos(SZA), sufficient for threshold comparison
 // without computing the full zenith angle (avoids asin, tan, refraction).
-static inline double sun_sin_elevation(float la, float lo, const SolarEphemeris_dn *eph) {
+static inline double sun_sin_elevation(float la, float lo, const SolarEphemeris *eph) {
     double Longitude = lo * (M_PI / 180.0);
     double Latitude = la * (M_PI / 180.0);
 
-    double HourAngle = eph->hour_angle_base + Longitude;
+    double HourAngle = eph->ha_base + Longitude;
     HourAngle = fmod(HourAngle + M_PI, 2 * M_PI) - M_PI;
     if (HourAngle < -M_PI)
         HourAngle += 2 * M_PI;
@@ -134,7 +66,7 @@ ImageData create_daynight_mask(DataNC datanc, DataF navla, DataF navlo, float *d
     double inv_se_range = 1.0 / (se_twil - se_nite);  // para interpolar penumbra
 
     // Precompute time-dependent solar ephemeris ONCE (was repeated per pixel)
-    SolarEphemeris_dn eph = solar_ephemeris_precompute(datanc.timestamp);
+    const SolarEphemeris eph = solar_ephemeris(datanc.timestamp);
 
 #pragma omp parallel for shared(navla_data, navlo_data, temp_data, imout_data)                     \
     reduction(+ : day, nite)

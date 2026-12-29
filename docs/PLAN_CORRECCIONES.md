@@ -221,8 +221,8 @@ Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
     errores. `night` y `daynite` siguen sin comparación exacta en CPU.
 - [x] **H21 (bajo).** `-march=native` fijo (`Makefile:66`). Hacerlo variable.
   - `make MARCH=x86-64-v3`. En un i5-8400 da la misma imagen y tarda lo mismo.
-- [ ] **H23 (bajo, probable).** Plan de reproyección, efeméride y `CUDA_CHECK`
-      duplicados.
+- [x] **H23 (bajo, probable).** Plan de reproyección, efeméride y `CUDA_CHECK`
+      duplicados. Salidas idénticas byte por byte en CPU y CUDA.
 
 ## Rendimiento de referencia
 

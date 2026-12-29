@@ -43,8 +43,8 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
                                      bool nearest, bool full_res);
 
 /* Precomputed reprojection geometry: everything the per-output-pixel inverse
- * scan-angle math needs, computed once. Shared by the CPU loop and the CUDA
- * gather kernel so both use the exact same projection setup. */
+ * scan-angle math needs, computed once by reproject_build_plan() for both the
+ * CPU loop and the CUDA gather kernel. */
 typedef struct {
     unsigned int width, height, bpp;   ///< output dims + bytes/pixel (width==0 on failure)
     bool nearest;                      ///< nearest-neighbour sampling (bpp 1 always, or --nearest)

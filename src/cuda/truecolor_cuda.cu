@@ -22,16 +22,6 @@ extern "C" {
 /* NonData de host (src/datanc.c) = 1.0e+32; satisface is_nondata_dev (>=1e30). */
 #define HPSV_NONDATA_DEV 1.0e+32f
 
-#define CUDA_CHECK(call)                                                     \
-  do {                                                                       \
-    cudaError_t err__ = (call);                                              \
-    if (err__ != cudaSuccess) {                                             \
-      LOG_ERROR("CUDA error en %s:%d: %s", __FILE__, __LINE__,               \
-                cudaGetErrorString(err__));                                  \
-      goto cleanup;                                                          \
-    }                                                                        \
-  } while (0)
-
 /* ---- verde sintético -------------------------------------------------------
  * Un hilo por píxel. Idéntico al cuerpo de create_truecolor_synthetic_green(),
  * salvo que no acumula min/max (no se usan en truecolor). */

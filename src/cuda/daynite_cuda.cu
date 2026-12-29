@@ -25,16 +25,6 @@ extern "C" {
 #define HPSV_NONDATA_DEV 1.0e+32f
 #define DN_PI 3.14159265358979323846
 
-#define CUDA_CHECK(call)                                                     \
-  do {                                                                       \
-    cudaError_t err__ = (call);                                              \
-    if (err__ != cudaSuccess) {                                              \
-      LOG_ERROR("CUDA error en %s:%d: %s", __FILE__, __LINE__,               \
-                cudaGetErrorString(err__));                                  \
-      goto cleanup;                                                          \
-    }                                                                        \
-  } while (0)
-
 /* ---- pseudocolor nocturno -------------------------------------------------
  * La búsqueda del tramo de paleta se deja lineal, igual que en CPU: la tabla
  * tiene 256 entradas y una búsqueda binaria solo daría el mismo resultado si los
@@ -273,7 +263,7 @@ __global__ void daynight_mask_kernel(const float *temp, const float *la,
 
 extern "C" bool create_daynight_mask_dev(const DataFDev *temp, const DataFDev *navla,
                                          const DataFDev *navlo,
-                                         const SolarEphemeris_dn *eph,
+                                         const SolarEphemeris *eph,
                                          float max_temp, unsigned char **d_mask,
                                          float *dnratio) {
   if (!temp || !navla || !navlo || !eph || !d_mask || !dnratio) return false;
@@ -307,7 +297,7 @@ extern "C" bool create_daynight_mask_dev(const DataFDev *temp, const DataFDev *n
 
   daynight_mask_kernel<<<grid, block, shbytes>>>(
       temp->d_data, navla->d_data, navlo->d_data, d_m, d_counts, n, eph->sd,
-      eph->cd, eph->hour_angle_base, max_temp, se_nite, se_twil, inv_se_range);
+      eph->cd, eph->ha_base, max_temp, se_nite, se_twil, inv_se_range);
   CUDA_CHECK(cudaGetLastError());
   CUDA_CHECK(cudaMemcpy(counts, d_counts, 2 * sizeof(unsigned long long),
                         cudaMemcpyDeviceToHost));

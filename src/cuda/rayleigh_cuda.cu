@@ -25,16 +25,6 @@ extern "C" {
 #define HPSV_PI_F 3.14159265358979323846f
 #define HPSV_DEG2RAD (HPSV_PI_F / 180.0f)
 
-#define CUDA_CHECK(call)                                                     \
-  do {                                                                       \
-    cudaError_t err__ = (call);                                              \
-    if (err__ != cudaSuccess) {                                             \
-      LOG_ERROR("CUDA error en %s:%d: %s", __FILE__, __LINE__,               \
-                cudaGetErrorString(err__));                                  \
-      goto cleanup;                                                          \
-    }                                                                        \
-  } while (0)
-
 /* ---- carga/subida de la LUT ---------------------------------------------- */
 extern "C" RayleighLUTDev rayleigh_lut_dev_load(uint8_t channel) {
   RayleighLUTDev dev = {};

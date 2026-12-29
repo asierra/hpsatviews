@@ -12,7 +12,7 @@
  * y la salida se baja.
  */
 
-#include <cuda_runtime.h>
+#include "cuda_common.cuh"
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -24,16 +24,6 @@ extern "C" {
 }
 
 #define HPSV_PI 3.14159265358979323846
-
-#define CUDA_CHECK(call)                                                     \
-  do {                                                                       \
-    cudaError_t err__ = (call);                                              \
-    if (err__ != cudaSuccess) {                                             \
-      LOG_ERROR("CUDA error en %s:%d: %s", __FILE__, __LINE__,               \
-                cudaGetErrorString(err__));                                  \
-      goto cleanup;                                                          \
-    }                                                                        \
-  } while (0)
 
 /* Inverso escala-angulo -> (col,row) de fuente, en T. Devuelve false si el
  * punto no es visible desde el satelite. En *margin deja la holgura de la prueba

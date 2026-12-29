@@ -24,20 +24,6 @@ extern "C" {
 #include "timing.h"
 }
 
-/* ---- Macro de chequeo de errores CUDA ----
- * Envuelve cada llamada a la API de CUDA. Si algo falla salta a cleanup para
- * liberar todos los recursos ya reservados (buffer de device de salida,
- * eventos y la imagen de host). */
-#define CUDA_CHECK(call)                                                     \
-  do {                                                                       \
-    cudaError_t err__ = (call);                                              \
-    if (err__ != cudaSuccess) {                                             \
-      LOG_ERROR("CUDA error en %s:%d: %s", __FILE__, __LINE__,               \
-                cudaGetErrorString(err__));                                  \
-      goto cleanup;                                                          \
-    }                                                                        \
-  } while (0)
-
 /* Un hilo por píxel. Lógica idéntica al cuerpo del for original. */
 __global__ void gray_kernel(const float *data_in, unsigned char *out,
                             unsigned int width, unsigned int height,

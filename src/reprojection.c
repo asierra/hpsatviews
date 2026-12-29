@@ -243,86 +243,26 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
                                      const float* clip_coords,
                                      const unsigned char* nodata_pixel,
                                      bool nearest, bool full_res) {
-    if (!src_image || !src_image->data || !data_nc || !data_nc->proj_info.valid) {
-        LOG_ERROR("Invalid parameters for reproject_image_analytical.");
-        return image_create(0, 0, 0);
-    }
-
-    // Projection parameters.
-    double a   = data_nc->proj_info.semi_major;
-    double b   = data_nc->proj_info.semi_minor;
-    double H   = a + data_nc->proj_info.sat_height;
-    double e2  = (a * a - b * b) / (a * a);
-    double a2  = a * a;
-    double b2  = b * b;
-    double a2_over_b2 = a2 / b2;
-    double lambda0 = data_nc->proj_info.lon_origin * (M_PI / 180.0);
-
-    const double *gt = data_nc->geotransform;
-    unsigned int src_w = data_nc->fdata.width > 0 ? data_nc->fdata.width :
-                         (data_nc->bdata.width > 0 ? data_nc->bdata.width : src_image->width);
-    unsigned int src_h = data_nc->fdata.height > 0 ? data_nc->fdata.height :
-                         (data_nc->bdata.height > 0 ? data_nc->bdata.height : src_image->height);
-
-    // Target geographic extent.
-    float target_lon_min, target_lon_max, target_lat_min, target_lat_max;
-    if (clip_coords) {
-        // El recorte completo aunque rebase la escena: con esas coordenadas
-        // etiquetan la salida processing.c y rgb.c. Lo no cubierto queda NoData.
-        target_lon_min = clip_coords[0];
-        target_lon_max = clip_coords[2];
-        target_lat_min = clip_coords[3];
-        target_lat_max = clip_coords[1];
-    } else {
-        target_lon_min = lon_min;
-        target_lon_max = lon_max;
-        target_lat_min = lat_min;
-        target_lat_max = lat_max;
-    }
-
-    float lon_range = target_lon_max - target_lon_min;
-    float lat_range = target_lat_max - target_lat_min;
-    size_t width, height;
-    geo_grid_size(lon_range, lat_range, (target_lat_min + target_lat_max) / 2.0f,
-                  native_resolution_km, full_res, &width, &height);
+    const ReprojPlan p = reproject_build_plan(src_image, data_nc, lat_min, lat_max, lon_min, lon_max,
+                                              native_resolution_km, clip_coords, nearest, full_res);
+    if (p.width == 0) return image_create(0, 0, 0);
+    const size_t width = p.width, height = p.height;
+    const unsigned int bpp = p.bpp, src_w = p.src_w, src_h = p.src_h;
+    const double H = p.H;
 
     LOG_INFO("Analytic reprojection: %ux%u (bpp:%u) -> %zux%zu",
-             src_image->width, src_image->height, src_image->bpp, width, height);
+             src_image->width, src_image->height, bpp, width, height);
 
-    ImageData geo_image = image_create(width, height, src_image->bpp);
+    ImageData geo_image = image_create(p.width, p.height, bpp);
     if (!geo_image.data) {
         LOG_FATAL("Memory allocation failed for destination geographic image.");
         return geo_image;
     }
-    memset(geo_image.data, 0, width * height * src_image->bpp);
+    memset(geo_image.data, 0, width * height * bpp);
 
-	double t_start = omp_get_wtime();
-    unsigned int bpp = src_image->bpp;
+    double t_start = omp_get_wtime();
 
-    // Output pixel resolution (degrees per pixel).
-    double deg_per_px_lon = (double)lon_range / (double)width;
-    double deg_per_px_lat = (double)lat_range / (double)height;
-
-    // 1. Diagnóstico Seguro: Imprimir variables espaciales fuera del ciclo
-    LOG_DEBUG("Reprojection params: a=%.1f, b=%.1f, H=%.1f", a, b, H);
-    LOG_DEBUG("Original reprojection GT: [%.6f, %.6f, %.6f, %.6f]", gt[0], gt[1], gt[3], gt[5]);
-
-    // 2. Fallback Analítico para variables físicas (LST) si el Geotransform L2 viene nulo
-    double safe_gt[6];
-    for (int i=0; i<6; i++) safe_gt[i] = gt[i];
-    
-    if (safe_gt[1] == 0.0 || safe_gt[5] == 0.0 || fabs(safe_gt[1]) > 1.0) {
-        LOG_WARN("Invalid geotransform. Generating analytic fallback for Full Disk.");
-        double fov = 0.303744; // FOV Radianes estándar de GOES-R FD
-        safe_gt[0] = -fov / 2.0;
-        safe_gt[1] = fov / (double)src_w;
-        safe_gt[2] = 0.0;
-        safe_gt[3] = fov / 2.0;
-        safe_gt[4] = 0.0;
-        safe_gt[5] = -fov / (double)src_h;
-    }
-
-    // 3. Contadores thread-safe para diagnosticar el rechazo
+    // Contadores thread-safe para diagnosticar el rechazo
     long err_horizon = 0;
     long err_bounds = 0;
     long valid_pixels = 0;
@@ -331,18 +271,18 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
     for (size_t oy = 0; oy < height; oy++) {
         for (size_t ox = 0; ox < width; ox++) {
             size_t dst_idx = (oy * width + ox) * bpp;
-            double lon_deg = (double)target_lon_min + ((double)ox + 0.5) * deg_per_px_lon;
-            double lat_deg = (double)target_lat_max - ((double)oy + 0.5) * deg_per_px_lat;
+            double lon_deg = p.target_lon_min + ((double)ox + 0.5) * p.deg_per_px_lon;
+            double lat_deg = p.target_lat_max - ((double)oy + 0.5) * p.deg_per_px_lat;
             double phi    = lat_deg * (M_PI / 180.0);
             double lambda = lon_deg * (M_PI / 180.0);
 
-            double phi_c = atan((b2 / a2) * tan(phi));
+            double phi_c = atan(p.b2_over_a2 * tan(phi));
             double cos_phi_c = cos(phi_c);
             double sin_phi_c = sin(phi_c);
 
-            double r_c = b / sqrt(1.0 - e2 * cos_phi_c * cos_phi_c);
+            double r_c = p.b / sqrt(1.0 - p.e2 * cos_phi_c * cos_phi_c);
 
-            double d_lambda = lambda - lambda0;
+            double d_lambda = lambda - p.lambda0;
             double cos_dl   = cos(d_lambda);
             double sin_dl   = sin(d_lambda);
 
@@ -351,7 +291,7 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
             double s_z = r_c * sin_phi_c;
 
             // Visibility check
-            if (H * (H - s_x) < s_y * s_y + a2_over_b2 * s_z * s_z) {
+            if (H * (H - s_x) < s_y * s_y + p.a2_over_b2 * s_z * s_z) {
                 err_horizon++;
                 if (nodata_pixel) memcpy(geo_image.data + dst_idx, nodata_pixel, bpp);
                 continue;
@@ -364,8 +304,8 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
             // Convert scan angles to source pixel coordinates usando el GT protegido.
             // El GT es de esquina y el muestreo pone el centro del píxel k en k,
             // de ahí el medio píxel.
-            double col = (x_rad - safe_gt[0]) / safe_gt[1] - 0.5;
-            double row = (y_rad - safe_gt[3]) / safe_gt[5] - 0.5;
+            double col = (x_rad - p.safe_gt[0]) / p.safe_gt[1] - 0.5;
+            double row = (y_rad - p.safe_gt[3]) / p.safe_gt[5] - 0.5;
 
             // Boundary check
             if (col < 0.0 || col >= (double)(src_w - 1) ||
@@ -377,7 +317,7 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
 
             valid_pixels++;
 
-            if (bpp == 1 || nearest) {
+            if (p.nearest) {
                 // Vecino más cercano: siempre con bpp 1; con --nearest también
                 // en gray+alpha, RGB y RGBA, sin inventar valores entre píxeles.
                 int c_nn = (int)(col + 0.5);

@@ -846,11 +846,14 @@ int compute_navigation_nc(const char *filename, DataF *navla, DataF *navlo) {
 /// Time-only part of the solar geometry (independent of pixel lat/lon). Hoisting
 /// this out of the per-pixel loop removes ~20 redundant trig ops per pixel and
 /// gives the device kernel (src/cuda/nav_cuda.cu) the scalars it needs.
-static SolarEphemeris solar_ephemeris(int year, int month, int day, int hour, int min, int sec) {
+SolarEphemeris solar_ephemeris(time_t scene_time) {
     const double PI = M_PI;
     const double PI2 = 2 * M_PI;
+    struct tm ts;
+    gmtime_r(&scene_time, &ts);
+    const int year = ts.tm_year + 1900, month = ts.tm_mon + 1, day = ts.tm_mday;
 
-    double UT = hour + min / 60.0 + sec / 3600.0;
+    double UT = ts.tm_hour + ts.tm_min / 60.0 + ts.tm_sec / 3600.0;
     int yt, mt;
     if (month <= 2) {
         mt = month + 12;
@@ -1017,10 +1020,7 @@ int reader_solar_ephemeris_from_file(const char *filename, SolarEphemeris *out) 
     if ((retval = nc_close(ncid)))
         ERR(retval);
 
-    time_t dt = 946728000 + (long)tiempo; // J2000 epoch offset
-    struct tm ts = *gmtime(&dt);
-    *out = solar_ephemeris(ts.tm_year + 1900, ts.tm_mon + 1, ts.tm_mday, ts.tm_hour, ts.tm_min,
-                           ts.tm_sec);
+    *out = solar_ephemeris(946728000 + (long)tiempo); // J2000 epoch offset
     return 0;
 }
 
@@ -1094,7 +1094,7 @@ int compute_solar_angles_at(time_t scene_time, const DataF *navla, const DataF *
     double start_time = omp_get_wtime();
 
     // The Sun is in one place for the whole scene; only the angles vary.
-    const SolarEphemeris eph = solar_ephemeris(year, month, day, hour, min, sec);
+    const SolarEphemeris eph = solar_ephemeris(scene_time);
 
 // Per-pixel solar geometry calculation.
 #pragma omp parallel for

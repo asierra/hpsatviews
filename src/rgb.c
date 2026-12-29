@@ -557,7 +557,7 @@ static bool compose_daynite_cuda(RgbContext *ctx) {
     }
 
     {
-        SolarEphemeris_dn eph = solar_ephemeris_precompute(c13->timestamp);
+        SolarEphemeris eph = solar_ephemeris(c13->timestamp);
         float day_pct = 0.0f;
         if (!create_daynight_mask_dev(&temp, &dla, &dlo, &eph, ctx->opts.cloud_temp,
                                       &d_mask, &day_pct))
