@@ -43,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Current NOAA files, CMI and L1b are unaffected, and so are the L2 files
   produced by CSPP; its NDVI carries the flag by mistake, and is still read as
   signed because its `valid_range` says so.
+- `--ray-analytic` had the scattering angle wrong (sign of the azimuth term), so
+  it removed too little blue on the backscatter side and too much on the other.
+  `--rayleigh`, which uses the tables, was right.
+- `--ray-analytic` applied the full correction over clouds, which gave them a
+  cream tint. It now fades it over bright pixels like `--rayleigh`, as the
+  documentation already said.
 - The internal `rainbow` palette ended in black, so the maximum of the range
   was drawn black instead of red.
 

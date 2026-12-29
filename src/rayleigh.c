@@ -180,7 +180,20 @@ static float calc_bucholtz_phase(float cos_theta) {
 // SECTION 2: ANALYTICAL RAYLEIGH CORRECTION
 // =============================================================================
 
-void analytic_rayleigh_correction(DataF *band, const RayleighNav *nav, float lambda_um) {
+/// Fades the correction over bright clouds, as pyspectral does: linearly from
+/// red-band reflectance 0.20 to nothing at 1.0. Shared by both implementations.
+static inline float relax_over_clouds(float r_corr, const DataF *redband, size_t i) {
+    if (!redband || !redband->data_in || IS_NONDATA(redband->data_in[i])) return r_corr;
+    float rb = redband->data_in[i];
+    if (rb >= 0.20f) {
+        r_corr *= 1.0f - (rb - 0.20f) / 0.80f;
+        if (r_corr < 0.0f) r_corr = 0.0f;
+    }
+    return r_corr;
+}
+
+void analytic_rayleigh_correction(DataF *band, const RayleighNav *nav, float lambda_um,
+                                  const DataF *redband) {
     if (!band || !nav) {
         LOG_ERROR("Null arguments in analytic_rayleigh_correction");
         return;
@@ -197,6 +210,12 @@ void analytic_rayleigh_correction(DataF *band, const RayleighNav *nav, float lam
 
     if (sza->size != band->size)
         LOG_WARN("Navigation size (%zu) does not match band size (%zu).", sza->size, band->size);
+
+    if (redband && redband->data_in && redband->size != band->size) {
+        LOG_WARN("Redband size mismatch (%zu vs %zu), disabling cloud relaxation",
+                 redband->size, band->size);
+        redband = NULL;
+    }
 
     size_t n = band->size;
 
@@ -249,7 +268,9 @@ void analytic_rayleigh_correction(DataF *band, const RayleighNav *nav, float lam
         }
 
         // Scattering angle cosine, Rayleigh phase function, and path-corrected reflectance.
-        float cos_scat = -mu_s * mu_v + sinf(theta_s) * sinf(theta_v) * cosf(phi_rel);
+        // Both azimuths point away from the pixel, so phi_rel = 0 is the sun behind
+        // the satellite: backscatter, cos_scat = -1 when the zeniths match.
+        float cos_scat = -(mu_s * mu_v + sinf(theta_s) * sinf(theta_v) * cosf(phi_rel));
         float P_ray = calc_bucholtz_phase(cos_scat);
         float rho_ray = (tau_r * P_ray) / (4.0f * mu_s * mu_v);
 
@@ -262,6 +283,8 @@ void analytic_rayleigh_correction(DataF *band, const RayleighNav *nav, float lam
             if (reduce_factor < 0.0f) reduce_factor = 0.0f;
             rho_ray *= reduce_factor;
         }
+
+        rho_ray = relax_over_clouds(rho_ray, redband, i);
 
         float corrected = val - rho_ray;
 
@@ -530,14 +553,7 @@ void luts_rayleigh_correction(DataF *img, const RayleighNav *nav, const uint8_t 
             r_corr *= reduce_factor;
         }
         
-        // Relax correction over bright clouds (matching pyspectral): reduce linearly once red-band reflectance >= 0.20.
-        if (redband && redband->data_in && !IS_NONDATA(redband->data_in[i])) {
-            float rb = redband->data_in[i];
-            if (rb >= 0.20f) {
-                r_corr *= 1.0f - (rb - 0.20f) / 0.80f;
-                if (r_corr < 0.0f) r_corr = 0.0f;
-            }
-        }
+        r_corr = relax_over_clouds(r_corr, redband, i);
         
         if (r_corr > max_rayleigh) max_rayleigh = r_corr;
 

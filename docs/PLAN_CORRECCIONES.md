@@ -1,8 +1,8 @@
 # Plan de correcciones de la auditoría
 
 Auditoría del 2026-12-29 sobre el commit `3710a86` (1.2.0). Aplicado hasta
-ahora: H03 (fase 0), H01 y H02 (fase 1), H07
-(fase 2).
+ahora: H03 (fase 0), H01 y H02 (fase 1), H07,
+H11 y H24 (fase 2).
 
 ## Reglas de trabajo
 
@@ -120,10 +120,16 @@ toca la georreferencia, así que puede publicarse sola.
     Se respeta el atributo salvo que `valid_range` lo contradiga. Revisado un
     archivo por producto, satélite, banda y año de los que hay en disco: solo
     cambia el AOD de NOAA de 2019.
-- [ ] **H11 (alto). Signo del ángulo de dispersión en `--ray-analytic`**
+- [x] **H11 (alto). Signo del ángulo de dispersión en `--ray-analytic`**
       (`rayleigh.c:252`).
   - Arreglo: `cos_scat = -(mu_s*mu_v + sinθs·sinθv·cosφ)`.
   - Evidencia: SZA=VZA=60°, RAA=0: LUT 0.234, actual 0.174, corregido 0.274.
+  - Verificado con vectores y posición solar independiente: el error medio del
+    coseno baja de 0.77 a 0.0005 en disco completo. Contra las tablas, C01, el
+    RMSE con SZA de 30 a 50° baja de 0.031 a 0.009.
+- [x] **H24 (medio, nuevo). `--ray-analytic` no relajaba sobre nubes**, aunque el
+      README dice que las dos variantes lo hacen: las nubes salían crema.
+  - Arreglo: la misma reducción que las tablas, en una función compartida.
 
 ## Fase 3. Fallos silenciosos
 

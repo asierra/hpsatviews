@@ -211,8 +211,8 @@ static bool compose_truecolor(RgbContext *ctx) {
             apply_solar_zenith_correction(&ctx->comp_r, &nav.sza);
             apply_solar_zenith_correction(ch_nir, &nav.sza);
             if (ctx->opts.rayleigh_analytic) {
-                analytic_rayleigh_correction(&ctx->comp_b, &nav, 0.47);
-                analytic_rayleigh_correction(&ctx->comp_r, &nav, 0.64);
+                analytic_rayleigh_correction(&ctx->comp_b, &nav, 0.47, &ctx->comp_r);
+                analytic_rayleigh_correction(&ctx->comp_r, &nav, 0.64, NULL);
             } else {
                 luts_rayleigh_correction(&ctx->comp_b, &nav, 1, &ctx->comp_r);
                 luts_rayleigh_correction(&ctx->comp_r, &nav, 2, NULL);

@@ -26,6 +26,15 @@ check_nonblank truecolor_ray_luts.png
 ../bin/hpsv rgb -m truecolor --ray-analytic -g 2 -s -4 -v ../sample_data/OR_ABI-L2-CMIPC-M6C01_G16_s20242201301171_e20242201303543_c20242201304004.nc -o "truecolor_ray_analytic.png"
 check_nonblank truecolor_ray_analytic.png
 
+# La física de la variante analítica, contra las tablas y sin escena.
+disp=$(mktemp)
+gcc -std=c11 -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -O1 -fopenmp \
+    -ffunction-sections -fdata-sections -Wl,--gc-sections -I../include \
+    dispersion_rayleigh.c ../src/rayleigh.c ../src/rayleigh_lut_embedded.c \
+    ../src/datanc.c ../src/logger.c -o "$disp" -lm
+"$disp" || { rm -f "$disp"; exit 1; }
+rm -f "$disp"
+
 # Otros modos: solo sanity-check (corren y producen una imagen con contenido
 # real), sin referencia exacta. airmass/severestorm/so2 no se cubren aquí
 # porque requieren canales (C05/C07-C10/C12) que no están en sample_data/.

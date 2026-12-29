@@ -37,7 +37,9 @@ typedef struct {
 
 
 /// Analytic Rayleigh correction using physical scattering formula.
-void analytic_rayleigh_correction(DataF *band, const RayleighNav *nav, float lambda_um);
+/// @param redband C02 reflectance for the relaxation over clouds, or NULL for none.
+void analytic_rayleigh_correction(DataF *band, const RayleighNav *nav, float lambda_um,
+                                  const DataF *redband);
 
 /// Loads viewing geometry from an L1b NetCDF file and resamples to target dimensions.
 /// @param meta Already-loaded metadata for @p filename, or NULL to read it from
