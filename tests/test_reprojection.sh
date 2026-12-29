@@ -59,7 +59,7 @@ echo "OK: --nearest sin colores nuevos (el bilineal crea $nuevos_bil)"
 ../bin/hpsv gray -v "$C13_ANCHOR" -c "$CLIP_MX" -G -a --nearest -o gray_geo_alpha_nn_out.png
 convert gray_geo_alpha_nn_out.png -alpha off gray_geo_alpha_nn_valor.png
 ae=$(compare -metric AE gray_geo_nn_out.png gray_geo_alpha_nn_valor.png null: 2>&1 || true)
-if [ "$ae" != "0" ]; then
+if [ "${ae%% *}" != "0" ]; then
     echo "FAIL: gray -a --nearest difiere de gray sin -a en $ae píxeles" >&2
     exit 1
 fi
@@ -70,17 +70,17 @@ echo "OK: gray -a --nearest conserva los valores de gray sin -a"
 # píxel de corrimiento apenas rebasa la tolerancia de compare_image.sh.
 ../bin/hpsv gray "$C13_ANCHOR" -o reproj_fija.tif
 ../bin/hpsv gray "$C13_ANCHOR" -G -o reproj_geo.tif
-python3 -I verifica_reproyeccion.py reproj_fija.tif reproj_geo.tif
+python3 verifica_reproyeccion.py reproj_fija.tif reproj_geo.tif
 
 # Recorte que rebasa la escena por el sur: la salida cubre el recorte completo
 # y lo que la escena no alcanza queda NoData. Antes se acotaba a la escena y se
 # etiquetaba con el recorte, 4.8° de error a media imagen.
 CLIP_FUERA="-100 30 -85 5"
 ../bin/hpsv gray "$C13_ANCHOR" -G -c "$CLIP_FUERA" -o reproj_geo_fuera.tif
-python3 -I verifica_reproyeccion.py reproj_fija.tif reproj_geo_fuera.tif
+python3 verifica_reproyeccion.py reproj_fija.tif reproj_geo_fuera.tif
 ../bin/hpsv rgb "$C13_ANCHOR" -m ash -o reproj_ash_fija.tif
 ../bin/hpsv rgb "$C13_ANCHOR" -m ash -G --nearest -c "$CLIP_FUERA" -o reproj_ash_geo_fuera.tif
-python3 -I verifica_reproyeccion.py reproj_ash_fija.tif reproj_ash_geo_fuera.tif
+python3 verifica_reproyeccion.py reproj_ash_fija.tif reproj_ash_geo_fuera.tif
 
 # El recorte en rejilla fija, contra una búsqueda exhaustiva del píxel más cercano.
 gcc -std=gnu11 -O2 -fopenmp -I../include recorte_exacto.c ../src/reprojection.c ../src/datanc.c \

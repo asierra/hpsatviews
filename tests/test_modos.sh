@@ -48,7 +48,7 @@ d=$(ls "$D"/l2/*M6C13_*)
 if ../bin/hpsv gray "$d" -o "$D/fija.tif" > "$D/log" 2>&1 &&
    ../bin/hpsv gray "$d" -G -o "$D/geo.tif" > "$D/log" 2>&1 &&
    ../bin/hpsv gray "$d" -G -c "-170 70 -40 -20" -o "$D/geoc.tif" > "$D/log" 2>&1 &&
-   python3 -I verifica_reproyeccion.py "$D/fija.tif" "$D/geo.tif" "$D/geoc.tif" &&
+   python3 verifica_reproyeccion.py "$D/fija.tif" "$D/geo.tif" "$D/geoc.tif" &&
    ../bin/hpsv gray "$d" -G -a -j -o "$D/huella.tif" > "$D/log" 2>&1 &&
    python3 verifica_huella.py "$D"/hpsv_G16_*.json "$D/huella.tif"
 then echo "OK: disco completo"
