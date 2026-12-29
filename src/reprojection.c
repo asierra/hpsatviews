@@ -327,9 +327,11 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
             double x_rad = asin(-s_y / s_n);
             double y_rad = atan2(s_z, s_x);
 
-            // Convert scan angles to source pixel coordinates usando el GT protegido
-            double col = (x_rad - safe_gt[0]) / safe_gt[1];
-            double row = (y_rad - safe_gt[3]) / safe_gt[5];
+            // Convert scan angles to source pixel coordinates usando el GT protegido.
+            // El GT es de esquina y el muestreo pone el centro del píxel k en k,
+            // de ahí el medio píxel.
+            double col = (x_rad - safe_gt[0]) / safe_gt[1] - 0.5;
+            double row = (y_rad - safe_gt[3]) / safe_gt[5] - 0.5;
 
             // Boundary check
             if (col < 0.0 || col >= (double)(src_w - 1) ||

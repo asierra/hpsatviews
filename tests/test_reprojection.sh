@@ -64,3 +64,10 @@ if [ "$ae" != "0" ]; then
     exit 1
 fi
 echo "OK: gray -a --nearest conserva los valores de gray sin -a"
+
+# Georreferencia contra PROJ: cada píxel de salida lleva el valor del píxel de
+# origen que hay en sus coordenadas. Una imagen de referencia no basta: medio
+# píxel de corrimiento apenas rebasa la tolerancia de compare_image.sh.
+../bin/hpsv gray "$C13_ANCHOR" -o reproj_fija.tif
+../bin/hpsv gray "$C13_ANCHOR" -G -o reproj_geo.tif
+python3 -I verifica_reproyeccion.py reproj_fija.tif reproj_geo.tif

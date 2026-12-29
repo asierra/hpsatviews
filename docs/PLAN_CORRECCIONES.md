@@ -1,7 +1,7 @@
 # Plan de correcciones de la auditoría
 
 Auditoría del 2026-12-29 sobre el commit `3710a86` (1.2.0). Aplicado hasta
-ahora: H03 (fase 0).
+ahora: H03 (fase 0) y H02 (fase 1).
 
 ## Reglas de trabajo
 
@@ -91,12 +91,23 @@ toca la georreferencia, así que puede publicarse sola.
   - Arreglo: usar el recorte completo; lo que no cubre la escena queda NoData.
   - Prueba: `verifica_reproyeccion.py` con ese recorte (hoy 7 %, corregido 100 %).
   - Efecto: la imagen cambia de tamaño en esos recortes.
-- [ ] **H02 (crítico). Medio píxel de corrimiento en todo `-G`.**
+- [x] **H02 (crítico). Medio píxel de corrimiento en todo `-G`.**
   - Causa: la geotransformación es de esquina (`reader_nc.c:227`) y el muestreo
     la trata como de centro (`reprojection.c:331`, `reproject_cuda.cu:71`).
   - Arreglo: restar 0.5 a `col` y `row` en las dos rutas.
   - Prueba: la misma (hoy 57.5 %, corregido 100 %).
-  - Efecto: regenerar `ref_gray_geo_alpha.png` (difiere 1.5 %, tolerancia 1 %).
+  - Efecto: se regeneraron `ref_gray_geo_alpha.png` (difería 1.5 %, tolerancia
+    1 %) y `ref_pseudo_geo_phase.png` (3.7 %).
+- Verificado el 2026-12-29 con `tests/verifica_reproyeccion.py`: 100 % contra
+  PROJ en CONUS y en L1b de disco completo, con y sin recorte, `gray` y `rgb`,
+  y CPU y GPU idénticas byte a byte. La prueba quedó en la suite.
+- Visto de paso, sin corregir:
+  - La fórmula de visibilidad del PUG deja pasar puntos hasta 0.19° más allá del
+    limbo, que salen con dato (0.2 % de los píxeles de un disco completo).
+  - Un recorte que no toca la escena produce una imagen vacía con código 0; ver
+    junto con H10.
+  - La huella STAC con `-c` es el recorte completo aunque la escena no lo cubra;
+    ver junto con H14.
 
 ## Fase 2. Datos
 

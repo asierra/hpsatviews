@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the GPU. It affected any run whose `--minmax` is narrower than the data: with
   `aod550.cpt --minmax 0.0,1.0`, every pixel with AOD >= 1 looked like missing
   data. Without `--minmax` only the maximum itself was affected.
+- Every reprojection (`-G`, `-B`) was shifted by half a source pixel, about
+  1 km at nadir with 2 km data: the sampling took the corner-based geotransform
+  as if it were centre-based. With nearest neighbour, about half the pixels came
+  from the pixel next to the right one. Not noticeable by eye, but it matters to
+  anyone measuring on the GeoTIFF. On the CPU and on the GPU.
 - The internal `rainbow` palette ended in black, so the maximum of the range
   was drawn black instead of red.
 

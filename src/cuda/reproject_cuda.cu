@@ -68,8 +68,9 @@ __device__ __forceinline__ bool reproject_inverse(const ReprojPlan &p, unsigned 
   T x_rad = asin(-s_y / s_n);
   T y_rad = atan2(s_z, s_x);
 
-  *col = (x_rad - (T)p.safe_gt[0]) / (T)p.safe_gt[1];
-  *row = (y_rad - (T)p.safe_gt[3]) / (T)p.safe_gt[5];
+  /* GT de esquina, muestreo con el centro del pixel k en k: medio pixel. */
+  *col = (x_rad - (T)p.safe_gt[0]) / (T)p.safe_gt[1] - (T)0.5;
+  *row = (y_rad - (T)p.safe_gt[3]) / (T)p.safe_gt[5] - (T)0.5;
   return true;
 }
 
