@@ -229,6 +229,17 @@ check_item $RGB_ITEM "rgb ash"
 validate $RGB_ITEM
 validate_stac $RGB_ITEM
 
+# La huella de lo reproyectado cubre los datos y nada más: ni las esquinas del
+# rectángulo ni la parte de un recorte que rebasa la escena.
+for recorte in "" "-c -140,60,-100,30" "-c -105,30,-90,20"; do
+    ../bin/hpsv rgb -m ash -s -4 -G -a -j $recorte "$C13" -o huella_out.tif > /dev/null 2>&1
+    python3 verifica_huella.py $RGB_ITEM huella_out.tif || { echo "FAIL: huella de rgb -G $recorte"; exit 1; }
+    ../bin/hpsv gray -s -4 -G -a -j $recorte "$C13" -o huella_out.tif > /dev/null 2>&1
+    python3 verifica_huella.py $FIXED_ITEM huella_out.tif || { echo "FAIL: huella de gray -G $recorte"; exit 1; }
+    validate $FIXED_ITEM
+done
+rm -f huella_out.tif
+
 # Procedencia de un producto a medida: la expresion ES la combinacion de bandas,
 # y --minmax cambia el resultado. Ninguno de los dos se registraba en rgb.
 ../bin/hpsv rgb -v -m custom --expr "C15-C13; C14-C11; C13" -s -4 -j \

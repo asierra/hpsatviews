@@ -1594,6 +1594,8 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
         LOG_INFO("Saving reprojected: %s", ctx.opts.output_filename);
     }
 
+    const unsigned src_w = ctx.final_image.width, src_h = ctx.final_image.height;
+
     // Reprojection.
     if (ctx.opts.do_reprojection) {
         if (!ctx.has_navigation) {
@@ -1687,10 +1689,12 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
                                       ctx.final_lat_max);
                 metadata_set_projection(meta, "EPSG:4326");
             }
-            // Already in 4326: the footprint is the output rectangle itself.
+            // The raster is a rectangle, but only part of it holds data.
             if (cfg->save_json) {
-                if (footprint_from_latlon_box(ctx.final_lon_min, ctx.final_lat_min,
-                                              ctx.final_lon_max, ctx.final_lat_max, &fp) == 0)
+                const double box[4] = {ctx.final_lon_min, ctx.final_lat_min, ctx.final_lon_max,
+                                       ctx.final_lat_max};
+                if (footprint_from_reprojection(&ctx.channels[ctx.ref_channel_idx], src_w, src_h,
+                                                box, ctx.opts.has_clip, &fp) == 0)
                     metadata_set_footprint(meta, &fp);
             }
         } else {

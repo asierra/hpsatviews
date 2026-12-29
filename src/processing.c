@@ -667,32 +667,15 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
         metadata_set_projection(meta, "EPSG:4326");
         if (cfg->save_json) {
             // The output raster is a lat/lon rectangle, but the DATA inside it
-            // is not: reprojecting a full disk leaves the corners as nodata, so
-            // a rectangular footprint would claim coverage where there is none
-            // and a catalogue search would match a point in the ocean corner.
-            // With an explicit clip the box IS the footprint, because the clip
-            // is itself a lat/lon box; without one, the limb-following ring of
-            // the source grid is the honest answer.
+            // is not: reprojecting a full disk leaves the corners as nodata, and
+            // a clip may reach beyond the scene. Claiming that area would make a
+            // catalogue search match points with no data.
             Footprint fp;
-            int fp_rc;
-            if (cfg->has_clip) {
-                fp_rc = footprint_from_latlon_box(final_lon_min, final_lat_min,
-                                                  final_lon_max, final_lat_max, &fp);
-            } else {
-                double *sgt = c01.geotransform;
-                double sh = (c01.proj_info.valid) ? c01.proj_info.sat_height : 35786023.0;
-                double sx0 = sgt[0] * sh, sy0 = sgt[3] * sh;
-                const unsigned sw = c01.is_float ? c01.fdata.width : c01.bdata.width;
-                const unsigned sh_px = c01.is_float ? c01.fdata.height : c01.bdata.height;
-                double sx1 = sx0 + (double)sw * sgt[1] * sh;
-                double sy1 = sy0 + (double)sh_px * sgt[5] * sh;
-                fp_rc = footprint_from_geos_box(&c01, fmin(sx0, sx1), fmin(sy0, sy1),
-                                                fmax(sx0, sx1), fmax(sy0, sy1), &fp);
-                if (fp_rc != 0)
-                    fp_rc = footprint_from_latlon_box(final_lon_min, final_lat_min,
-                                                      final_lon_max, final_lat_max, &fp);
-            }
-            if (fp_rc == 0) metadata_set_footprint(meta, &fp);
+            const double box[4] = {final_lon_min, final_lat_min, final_lon_max, final_lat_max};
+            const unsigned sw = c01.is_float ? c01.fdata.width : c01.bdata.width;
+            const unsigned sh = c01.is_float ? c01.fdata.height : c01.bdata.height;
+            if (footprint_from_reprojection(&c01, sw, sh, box, cfg->has_clip, &fp) == 0)
+                metadata_set_footprint(meta, &fp);
 
             const double stac_gt[6] = {
                 (final_lon_max - final_lon_min) / (double)geo_final.width, 0.0, final_lon_min,

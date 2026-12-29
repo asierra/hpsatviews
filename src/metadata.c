@@ -539,8 +539,7 @@ int metadata_save_stac_item(MetadataContext *ctx, const char *filename,
     // A STAC Item without geometry is valid but unsearchable, which defeats the
     // whole point of emitting one. Fail loudly instead of writing an orphan.
     if (!ctx->has_footprint) {
-        LOG_ERROR("No geographic footprint for this output, so no STAC Item can be written. "
-                  "The file carries no usable projection.");
+        LOG_ERROR("No geographic footprint for this output, so no STAC Item can be written.");
         return -1;
     }
 

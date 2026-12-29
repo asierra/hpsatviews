@@ -519,7 +519,7 @@ this flag wrote a sidecar of our own design; the Item replaces it.
   `lon_0 ± 81.3°`, `±81.3°` of latitude. A reprojected full disk gets the same
   curved ring rather than its rectangular raster extent, because the corners of
   that rectangle are nodata and claiming them would make a catalogue search
-  match open ocean. If the footprint crosses the antimeridian — a GOES-West full
+  match open ocean. With `-G -c` it is the part of the clip the scene covers. If the footprint crosses the antimeridian — a GOES-West full
   disk spans −218°…−56° — the west value is **greater** than the east one, which
   is the STAC convention; the bbox is never widened to the whole planet to paper
   over the wrap.

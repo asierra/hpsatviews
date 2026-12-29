@@ -243,3 +243,101 @@ int footprint_from_latlon_box(double lon_min, double lat_min, double lon_max,
     out->valid = true;
     return 0;
 }
+
+/* The ring as offsets in longitude from the subsatellite meridian, where it
+ * spans about +-81 deg and never wraps. */
+typedef struct { double x[FOOTPRINT_MAX_POINTS], y[FOOTPRINT_MAX_POINTS]; int n; } Ring;
+
+/// Keeps the part of the ring where s*(x or y) >= s*limit. Returns false if it
+/// does not fit. A ring cut in two comes back as one, joined along the cut.
+static bool ring_cut(Ring *r, bool on_x, double limit, double s) {
+    Ring out = {.n = 0};
+    for (int i = 0; i < r->n; i++) {
+        const int p = (i + r->n - 1) % r->n;
+        const double vi = s * ((on_x ? r->x[i] : r->y[i]) - limit);
+        const double vp = s * ((on_x ? r->x[p] : r->y[p]) - limit);
+        if ((vi >= 0.0) != (vp >= 0.0)) {
+            if (out.n == FOOTPRINT_MAX_POINTS) return false;
+            const double t = vp / (vp - vi);
+            out.x[out.n] = on_x ? limit : r->x[p] + t * (r->x[i] - r->x[p]);
+            out.y[out.n++] = on_x ? r->y[p] + t * (r->y[i] - r->y[p]) : limit;
+        }
+        if (vi >= 0.0) {
+            if (out.n == FOOTPRINT_MAX_POINTS) return false;
+            out.x[out.n] = r->x[i];
+            out.y[out.n++] = r->y[i];
+        }
+    }
+    *r = out;
+    return true;
+}
+
+static bool ring_contains(const Ring *r, double x, double y) {
+    bool in = false;
+    for (int i = 0, p = r->n - 1; i < r->n; p = i++)
+        if ((r->y[i] > y) != (r->y[p] > y) &&
+            x < r->x[p] + (y - r->y[p]) * (r->x[i] - r->x[p]) / (r->y[i] - r->y[p]))
+            in = !in;
+    return in;
+}
+
+int footprint_from_reprojection(const DataNC *ref, unsigned src_w, unsigned src_h,
+                                const double box[4], bool clipped, Footprint *out) {
+    const double *gt = ref->geotransform, h = ref->proj_info.sat_height;
+    const double x0 = gt[0] * h, x1 = x0 + src_w * gt[1] * h;
+    const double y0 = gt[3] * h, y1 = y0 + src_h * gt[5] * h;
+    if (gt[1] == 0.0 || footprint_from_geos_box(ref, fmin(x0, x1), fmin(y0, y1), fmax(x0, x1),
+                                                fmax(y0, y1), out) != 0)
+        return footprint_from_latlon_box(box[0], box[1], box[2], box[3], out);
+    if (!clipped) return 0;
+
+    const double lon0 = ref->proj_info.lon_origin;
+    Ring ring = {.n = out->count};
+    for (int i = 0; i < ring.n; i++) {
+        ring.x[i] = lon_delta(out->lon[i], lon0);
+        ring.y[i] = out->lat[i];
+    }
+
+    // The box may meet the scene one turn away. If it does on both sides at once
+    // (a clip almost around the world) only the latitude is cut.
+    const double half = 0.5 * (box[2] - box[0]);
+    const double centre = lon_delta(box[0] + half, lon0);
+    Ring cut = ring;
+    double west = 0.0;
+    int touched = 0;
+    for (int turn = -1; turn <= 1; turn++) {
+        Ring r = ring;
+        const double w = centre - half + 360.0 * turn;
+        if (!ring_cut(&r, true, w, 1.0) || !ring_cut(&r, true, w + 2.0 * half, -1.0)) return 1;
+        if (r.n < 3) continue;
+        touched++;
+        cut = r;
+        west = w;
+    }
+    if (touched > 1) cut = ring;
+    if (!ring_cut(&cut, false, box[1], 1.0) || !ring_cut(&cut, false, box[3], -1.0)) return 1;
+    if (touched == 0 || cut.n < 3) {
+        LOG_ERROR("The clip does not touch the scene, so the output has no footprint.");
+        memset(out, 0, sizeof(*out));
+        return 1;
+    }
+
+    // Entirely covered: the plain rectangle, without leftovers of the ring.
+    if (touched == 1) {
+        bool whole = true;
+        for (int c = 0; c < 4; c++)
+            whole = whole && ring_contains(&ring, west + (c & 1) * 2.0 * half, box[1 + (c & 2)]);
+        for (int i = 0; whole && i < ring.n; i++)
+            whole = !(ring.x[i] > west && ring.x[i] < west + 2.0 * half &&
+                      ring.y[i] > box[1] && ring.y[i] < box[3]);
+        if (whole) return footprint_from_latlon_box(box[0], box[1], box[2], box[3], out);
+    }
+
+    memset(out, 0, sizeof(*out));
+    for (int i = 0; i < cut.n; i++)
+        if (i == 0 || cut.x[i] != cut.x[i - 1] || cut.y[i] != cut.y[i - 1])
+            push(out, lon_wrap(lon0 + cut.x[i]), cut.y[i]);
+    ring_bbox(out, lon0);
+    out->valid = true;
+    return 0;
+}

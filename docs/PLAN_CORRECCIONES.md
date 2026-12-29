@@ -105,8 +105,8 @@ toca la georreferencia, así que puede publicarse sola.
 - Visto de paso, sin corregir:
   - La fórmula de visibilidad del PUG deja pasar puntos hasta 0.19° más allá del
     limbo, que salen con dato (0.2 % de los píxeles de un disco completo).
-  - La huella STAC con `-c` es el recorte completo aunque la escena no lo cubra;
-    ver junto con H14.
+  - La huella STAC con `-c` es el recorte completo aunque la escena no lo cubra
+    (corregido con H14).
 
 ## Fase 2. Datos
 
@@ -195,8 +195,10 @@ Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
 
 - [x] **H13 (medio).** `rgb -B -c` no recorta la rejilla fija (`rgb.c:1507`).
   - Decidido que así debe ser; se igualaron `gray` y `pseudocolor` (fase 3).
-- [ ] **H14 (medio).** La huella STAC de `rgb -G` es un rectángulo
+- [x] **H14 (medio).** La huella STAC de `rgb -G` es un rectángulo
       (`rgb.c:1671`). Seguir `processing.c:668`.
+  - Con `-G -c`, en los tres comandos, la huella es la parte del recorte que
+    cubre la escena. `verifica_huella.py` la compara con los píxeles con datos.
 - [ ] **H15 (medio).** Los L2 sin banda se declaran `reflectance`
       (`metadata.c:173-179`). Leer `units` y `standard_name`.
 - [ ] **H16 (medio).** Satélite, sector y producto se buscan en toda la ruta

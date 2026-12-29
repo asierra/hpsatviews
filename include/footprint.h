@@ -27,8 +27,9 @@
 /// 32 samples per edge put the vertices ~2.8° apart in satellite view angle.
 #define FOOTPRINT_EDGE_SAMPLES 32
 /// The border samples, plus the exact edge-limb crossings: a straight edge cuts
-/// the limb ellipse at most twice, so eight extra vertices always suffice.
-#define FOOTPRINT_MAX_POINTS (4 * FOOTPRINT_EDGE_SAMPLES + 8)
+/// the limb ellipse at most twice, so eight extra vertices always suffice. The
+/// other sixteen are for the corners a lat/lon clip adds.
+#define FOOTPRINT_MAX_POINTS (4 * FOOTPRINT_EDGE_SAMPLES + 24)
 
 typedef struct {
     double lon[FOOTPRINT_MAX_POINTS];
@@ -48,5 +49,13 @@ int footprint_from_geos_box(const DataNC *ref, double x_min, double y_min,
 /// Footprint of a raster already in EPSG:4326: the rectangle itself.
 int footprint_from_latlon_box(double lon_min, double lat_min, double lon_max,
                               double lat_max, Footprint *out);
+
+/// Footprint of a raster reprojected to EPSG:4326 from the whole src_w x src_h
+/// grid of ref: the part of the box [W, S, E, N] the scene covers. With
+/// clipped = false the box is just the extent of the scene and is not applied.
+/// Falls back to the box when the scene has no usable projection; non-zero when
+/// the clip does not touch the scene.
+int footprint_from_reprojection(const DataNC *ref, unsigned src_w, unsigned src_h,
+                                const double box[4], bool clipped, Footprint *out);
 
 #endif /* HPSATVIEWS_FOOTPRINT_H_ */

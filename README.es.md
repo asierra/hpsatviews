@@ -514,7 +514,8 @@ diseño propio; el Item lo sustituye.
   en `lon_0 ± 81.3°`, `±81.3°` de latitud. Un disco completo reproyectado recibe
   el mismo anillo curvo y no la extensión rectangular de su ráster, porque las
   esquinas de ese rectángulo son nodato y reclamarlas haría que una búsqueda de
-  catálogo coincidiera con mar abierto. Si la huella cruza el antimeridiano —un
+  catálogo coincidiera con mar abierto. Con `-G -c` es la parte
+  del recorte que la escena cubre. Si la huella cruza el antimeridiano —un
   disco de GOES-West va de −218° a −56°— el valor del oeste es **mayor** que el
   del este, que es la convención de STAC; el bbox nunca se ensancha al planeta
   entero para tapar el envolvimiento.

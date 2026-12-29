@@ -49,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the whole clip, up to several degrees off. The output now covers the whole
   clip, with NoData where the scene does not reach, so **its dimensions change**
   in those cases. Clips that fit in the scene keep their size.
+- The STAC footprint of `rgb -G` was the whole rectangle, including the corners
+  with no data; it now follows the limb, as `gray` and `pseudocolor` already did.
+  In all three, with `-G -c` it is the part of the clip the scene covers.
 - Counts flagged `_Unsigned = "true"` on a `short` were read as signed, so
   values above 32767 came out negative. It affects NOAA L2 files that still use
   that packing with the full 16 bits: in a 2019 AOD, 16% of the valid pixels.
