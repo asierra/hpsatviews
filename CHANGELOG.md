@@ -68,6 +68,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   true colour without its Rayleigh correction. Whatever step fails is now redone
   on the CPU, with a warning. `gray` and `pseudocolor`, which used to stop, do
   the same.
+- Files that do not have the expected layout could crash `hpsv` or produce a
+  false image with exit code 0: attributes longer than usual, a data variable
+  that is not packed in 8 or 16-bit integers or whose dimensions are swapped, a
+  chunk of the wrong size. They are now read correctly or rejected with an error.
 - The internal `rainbow` palette ended in black, so the maximum of the range
   was drawn black instead of red.
 

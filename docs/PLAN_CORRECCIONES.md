@@ -151,9 +151,9 @@ toca la georreferencia, así que puede publicarse sola.
 
 ## Fase 4. Memoria
 
-- [ ] **H08 (alto).** Atributos largos desbordan la pila (`reader_nc.c:205, 239`).
+- [x] **H08 (alto).** Atributos largos desbordan la pila (`reader_nc.c:205, 239`).
       Usar `nc_inq_attlen`.
-- [ ] **H09 (alto).** Variable `float` o chunk corto sin deflate
+- [x] **H09 (alto).** Variable `float` o chunk corto sin deflate
       (`reader_nc.c:320`, `reader_nc_chunk.c:317`). Validar tipo, dimensiones y
       `rawsize == chunk_bytes`.
 - [ ] **H12 (medio).** Ruta de paleta de más de 255 caracteres
@@ -162,6 +162,18 @@ toca la georreferencia, así que puede publicarse sola.
       (`image.c:435`) con salidas de más de 4 GiB. Usar `size_t`.
 
 Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
+
+- Verificado: `test_memoria.sh`; con el binario anterior, 4 archivos alterados
+  terminaban en violación de segmento y otros 2 daban una imagen falsa con
+  código 0.
+  Con `-fsanitize=address,undefined`, ningún aviso en las suites que corren en CPU.
+- H08 era más amplio: un atributo numérico con varios valores, o una variable
+  escalar que resulta ser un arreglo, también desbordaban. Corregido en todo el
+  lector.
+- H09: ante un chunk de tamaño equivocado no sirve pasar a `nc_get_var`, porque
+  HDF5 lo acepta y devuelve basura. Ahora es un error.
+- Sin cambios en los 294 archivos de comparación, uno por producto, satélite,
+  banda y año de los que hay en disco.
 
 ## Fase 5. Rendimiento
 

@@ -132,6 +132,82 @@ static const ProductVariable* detect_product_variable_from_filename(const char *
     return NULL;
 }
 
+/* netCDF writes a whole attribute or variable, however long it is, so nothing
+ * from the file goes into a fixed buffer without asking its length first. */
+
+/// Reads a text attribute into buf, truncated to fit and always terminated.
+static int get_att_str(int ncid, int varid, const char *name, char *buf, size_t size) {
+    size_t len = 0;
+    int rc = nc_inq_attlen(ncid, varid, name, &len);
+    if (rc != NC_NOERR) return rc;
+    char *tmp = malloc(len + 1);
+    if (!tmp) return NC_ENOMEM;
+    rc = nc_get_att_text(ncid, varid, name, tmp);
+    if (rc == NC_NOERR) {
+        size_t n = len < size ? len : size - 1;
+        memcpy(buf, tmp, n);
+        buf[n] = '\0';
+    }
+    free(tmp);
+    return rc;
+}
+
+/// Reads a numeric attribute that must hold exactly one value.
+static int get_att_num(int ncid, int varid, const char *name, double *val) {
+    size_t len = 0;
+    int rc = nc_inq_attlen(ncid, varid, name, &len);
+    if (rc != NC_NOERR) return rc;
+    if (len != 1) {
+        LOG_ERROR("Attribute %s has %zu values, expected one.", name, len);
+        return NC_EINVAL;
+    }
+    return nc_get_att_double(ncid, varid, name, val);
+}
+
+/// Same, for an attribute that may be missing: false only if it is there and unusable.
+static bool get_att_opt(int ncid, int varid, const char *name, float *val) {
+    double v;
+    int rc = get_att_num(ncid, varid, name, &v);
+    if (rc == NC_NOERR) *val = (float)v;
+    return rc == NC_NOERR || rc == NC_ENOTATT;
+}
+
+/// Same, for an attribute that has to be there.
+static bool get_att_req(int ncid, int varid, const char *name, float *val) {
+    double v;
+    int rc = get_att_num(ncid, varid, name, &v);
+    if (rc != NC_NOERR) {
+        LOG_ERROR("Could not read attribute %s: %s", name, nc_strerror(rc));
+        return false;
+    }
+    *val = (float)v;
+    return true;
+}
+
+/// Reads the first value of a variable, whatever its shape.
+static int get_var_first(int ncid, int varid, double *val) {
+    static const size_t zero[NC_MAX_VAR_DIMS];
+    return nc_get_var1_double(ncid, varid, zero, val);
+}
+
+/// Reads a scalar variable by name; leaves *val alone if it is not there.
+static void get_scalar(int ncid, const char *name, float *val) {
+    int varid;
+    double v;
+    if (nc_inq_varid(ncid, name, &varid) == NC_NOERR &&
+        get_var_first(ncid, varid, &v) == NC_NOERR) *val = (float)v;
+}
+
+/// True if the variable has exactly these dimensions, in this order.
+static bool var_has_dims(int ncid, int varid, int n, const int *want) {
+    int ndims = 0, dimids[NC_MAX_VAR_DIMS];
+    if (nc_inq_varndims(ncid, varid, &ndims) != NC_NOERR || ndims != n ||
+        nc_inq_vardimid(ncid, varid, dimids) != NC_NOERR) return false;
+    for (int i = 0; i < n; i++)
+        if (dimids[i] != want[i]) return false;
+    return true;
+}
+
 /// True if a 16-bit signed variable actually holds unsigned counts.
 /* netCDF-3 has no unsigned types, so GOES files flag them with _Unsigned="true"
  * on a `short` (NOAA L2 until about 2021, and L1b/CMI still). The flag alone is
@@ -191,48 +267,62 @@ static int datanc_read_metadata(int ncid, int varid, DataNC *datanc, NCScaleConf
     datanc->fdata.width = (unsigned int)w;
     datanc->fdata.height = (unsigned int)h;
 
-    if (nc_get_att_float(ncid, varid, "scale_factor", &cfg->scale_factor)) cfg->scale_factor = 1.0f;
-    if (nc_get_att_float(ncid, varid, "add_offset", &cfg->add_offset)) cfg->add_offset = 0.0f;
-    if (nc_get_att_short(ncid, varid, "_FillValue", &cfg->fillvalue)) cfg->fillvalue = -1;
     nc_inq_vartype(ncid, varid, &cfg->var_type);
+    if (cfg->var_type != NC_SHORT && cfg->var_type != NC_USHORT &&
+        cfg->var_type != NC_BYTE && cfg->var_type != NC_UBYTE) {
+        LOG_ERROR("Variable %s is not packed in 8 or 16-bit integers.", datanc->varname);
+        return -1;
+    }
+    if (!var_has_dims(ncid, varid, 2, (const int[]){yid, xid})) {
+        LOG_ERROR("Variable %s is not a (y, x) grid.", datanc->varname);
+        return -1;
+    }
+
+    float fill = -1.0f; // exact for any 16-bit value
+    cfg->scale_factor = 1.0f;
+    cfg->add_offset = 0.0f;
+    if (!get_att_opt(ncid, varid, "scale_factor", &cfg->scale_factor) ||
+        !get_att_opt(ncid, varid, "add_offset", &cfg->add_offset) ||
+        !get_att_opt(ncid, varid, "_FillValue", &fill))
+        return -1;
+    cfg->fillvalue = (short)(int)fill;
     // Same bytes, different reading: from here on it is a ushort variable.
     if (cfg->var_type == NC_SHORT && short_is_unsigned(ncid, varid)) cfg->var_type = NC_USHORT;
 
     if (nc_inq_varid(ncid, "t", &time_varid) == NC_NOERR) {
         double tiempo = 0.0;
-        if (nc_get_var_double(ncid, time_varid, &tiempo) == NC_NOERR)
+        if (get_var_first(ncid, time_varid, &tiempo) == NC_NOERR)
             datanc->timestamp = (time_t)(946728000 + (long)tiempo);
     }
 
     if (nc_inq_varid(ncid, "band_id", &band_varid) == NC_NOERR) {
-        int bid = 0; size_t idx = 0;
-        if (nc_get_var1_int(ncid, band_varid, &idx, &bid) == NC_NOERR)
+        double bid = 0.0;
+        if (get_var_first(ncid, band_varid, &bid) == NC_NOERR)
             datanc->band_id = (uint8_t)bid;
     }
 
     if (datanc->level == LEVEL_L1b) {
-        int v1, v2, v3, v4;
         if (datanc->band_id >= 7) {
-            if (nc_inq_varid(ncid, "planck_fk1", &v1) == NC_NOERR) nc_get_var_float(ncid, v1, &cfg->planck_fk1);
-            if (nc_inq_varid(ncid, "planck_fk2", &v2) == NC_NOERR) nc_get_var_float(ncid, v2, &cfg->planck_fk2);
-            if (nc_inq_varid(ncid, "planck_bc1", &v3) == NC_NOERR) nc_get_var_float(ncid, v3, &cfg->planck_bc1);
-            if (nc_inq_varid(ncid, "planck_bc2", &v4) == NC_NOERR) nc_get_var_float(ncid, v4, &cfg->planck_bc2);
+            get_scalar(ncid, "planck_fk1", &cfg->planck_fk1);
+            get_scalar(ncid, "planck_fk2", &cfg->planck_fk2);
+            get_scalar(ncid, "planck_bc1", &cfg->planck_bc1);
+            get_scalar(ncid, "planck_bc2", &cfg->planck_bc2);
         } else {
-            if (nc_inq_varid(ncid, "kappa0", &v1) == NC_NOERR) nc_get_var_float(ncid, v1, &cfg->kappa0);
+            get_scalar(ncid, "kappa0", &cfg->kappa0);
         }
     }
 
     if (nc_inq_varid(ncid, "goes_imager_projection", &proj_varid) == NC_NOERR) {
         datanc->proj_code = PROJ_GEOS;
-        nc_get_att_double(ncid, proj_varid, "perspective_point_height", &datanc->proj_info.sat_height);
-        nc_get_att_double(ncid, proj_varid, "semi_major_axis", &datanc->proj_info.semi_major);
-        nc_get_att_double(ncid, proj_varid, "semi_minor_axis", &datanc->proj_info.semi_minor);
-        nc_get_att_double(ncid, proj_varid, "longitude_of_projection_origin", &datanc->proj_info.lon_origin);
-        nc_get_att_double(ncid, proj_varid, "inverse_flattening", &datanc->proj_info.inv_flat);
+        get_att_num(ncid, proj_varid, "perspective_point_height", &datanc->proj_info.sat_height);
+        get_att_num(ncid, proj_varid, "semi_major_axis", &datanc->proj_info.semi_major);
+        get_att_num(ncid, proj_varid, "semi_minor_axis", &datanc->proj_info.semi_minor);
+        get_att_num(ncid, proj_varid, "longitude_of_projection_origin", &datanc->proj_info.lon_origin);
+        get_att_num(ncid, proj_varid, "inverse_flattening", &datanc->proj_info.inv_flat);
         // sweep_angle_axis decides the PROJ +sweep; ABI writes "x". It used to
         // be hardcoded in the GeoTIFF writer instead of read from the file.
         char sweep[8] = "";
-        if (nc_get_att_text(ncid, proj_varid, "sweep_angle_axis", sweep) == NC_NOERR &&
+        if (get_att_str(ncid, proj_varid, "sweep_angle_axis", sweep, sizeof(sweep)) == NC_NOERR &&
             (sweep[0] == 'x' || sweep[0] == 'y')) {
             datanc->proj_info.sweep[0] = sweep[0];
             datanc->proj_info.sweep[1] = '\0';
@@ -246,10 +336,10 @@ static int datanc_read_metadata(int ncid, int varid, DataNC *datanc, NCScaleConf
         bool gt_ok =
             nc_inq_varid(ncid, "x", &xvar)                         == NC_NOERR &&
             nc_inq_varid(ncid, "y", &yvar)                         == NC_NOERR &&
-            nc_get_att_double(ncid, xvar, "scale_factor", &x_sf)   == NC_NOERR &&
-            nc_get_att_double(ncid, xvar, "add_offset",   &x_ao)   == NC_NOERR &&
-            nc_get_att_double(ncid, yvar, "scale_factor", &y_sf)   == NC_NOERR &&
-            nc_get_att_double(ncid, yvar, "add_offset",   &y_ao)   == NC_NOERR &&
+            get_att_num(ncid, xvar, "scale_factor", &x_sf)   == NC_NOERR &&
+            get_att_num(ncid, xvar, "add_offset",   &x_ao)   == NC_NOERR &&
+            get_att_num(ncid, yvar, "scale_factor", &y_sf)   == NC_NOERR &&
+            get_att_num(ncid, yvar, "add_offset",   &y_ao)   == NC_NOERR &&
             nc_get_var1_short(ncid, xvar, &iz, &x0)                == NC_NOERR &&
             nc_get_var1_short(ncid, yvar, &iz, &y0)                == NC_NOERR;
         if (gt_ok) {
@@ -267,8 +357,8 @@ static int datanc_read_metadata(int ncid, int varid, DataNC *datanc, NCScaleConf
 
     char spatial_res_str[128] = {0};
     datanc->native_resolution_km = 0.0f;
-    if (nc_get_att_text(ncid, NC_GLOBAL, "spatial_resolution", spatial_res_str) == NC_NOERR) {
-        spatial_res_str[127] = '\0';
+    if (get_att_str(ncid, NC_GLOBAL, "spatial_resolution", spatial_res_str,
+                    sizeof(spatial_res_str)) == NC_NOERR) {
         float res_val;
         if (sscanf(spatial_res_str, "%fkm", &res_val) == 1) datanc->native_resolution_km = res_val;
     }
@@ -361,10 +451,11 @@ static int datanc_unpack_grid(int ncid, int varid, size_t total_size, DataNC *da
         if (nc_inq_path(ncid, &plen, NULL) == NC_NOERR && plen > 0) {
             char *path = (char *)malloc(plen + 1);
             if (path && nc_inq_path(ncid, &plen, path) == NC_NOERR) {
-                if (read_var_chunked_deflate(path, datanc->varname, datatmp,
-                                             datanc->fdata.width,
-                                             datanc->fdata.height, tsize) == 0)
-                    fast_loaded = true;
+                int rc = read_var_chunked_deflate(path, datanc->varname, datatmp,
+                                                  datanc->fdata.width,
+                                                  datanc->fdata.height, tsize);
+                if (rc < 0) { free(path); free(datatmp); return -1; }
+                fast_loaded = (rc == 0);
             }
             free(path);
         }
@@ -384,6 +475,7 @@ static int datanc_unpack_grid(int ncid, int varid, size_t total_size, DataNC *da
     if (cfg->var_type == NC_BYTE || cfg->var_type == NC_UBYTE) {
         datanc->is_float = false;
         datanc->bdata = datab_create(datanc->fdata.width, datanc->fdata.height);
+        if (!datanc->bdata.data_in) { free(datatmp); return -1; }
         int8_t *src = (int8_t *)datatmp;
         #pragma omp parallel for
         for (size_t i = 0; i < total_size; i++) {
@@ -393,6 +485,7 @@ static int datanc_unpack_grid(int ncid, int varid, size_t total_size, DataNC *da
     } else {
         datanc->is_float = true;
         datanc->fdata = dataf_create(datanc->fdata.width, datanc->fdata.height);
+        if (!datanc->fdata.data_in) { free(datatmp); return -1; }
         float local_min = 1e30f, local_max = -1e30f;
         if (cfg->var_type == NC_USHORT) {
             unsigned short *src = (unsigned short *)datatmp;
@@ -556,27 +649,34 @@ int nav_build_plan(const char *filename, NavPlan *plan) {
     double hsat = 0.0, sm_maj = 0.0, sm_min = 0.0, lo_proj_orig = 0.0;
     if ((retval = nc_inq_varid(ncid, "goes_imager_projection", &varid)))
         ERR(retval);
-    if ((retval = nc_get_att_double(ncid, varid, "perspective_point_height", &hsat)))
+    if ((retval = get_att_num(ncid, varid, "perspective_point_height", &hsat)))
         ERR(retval);
-    if ((retval = nc_get_att_double(ncid, varid, "semi_major_axis", &sm_maj)))
+    if ((retval = get_att_num(ncid, varid, "semi_major_axis", &sm_maj)))
         ERR(retval);
-    if ((retval = nc_get_att_double(ncid, varid, "semi_minor_axis", &sm_min)))
+    if ((retval = get_att_num(ncid, varid, "semi_minor_axis", &sm_min)))
         ERR(retval);
-    if ((retval = nc_get_att_double(ncid, varid, "longitude_of_projection_origin", &lo_proj_orig)))
+    if ((retval = get_att_num(ncid, varid, "longitude_of_projection_origin", &lo_proj_orig)))
         ERR(retval);
 
     double x_sf = 1.0, y_sf = 1.0, x_ao = 0.0, y_ao = 0.0;
 
+    const int xdim = xid, ydim = yid;
     // Re-resolve x/y as coordinate VARIABLES (not dimensions) to read their scale_factor/add_offset;
     // reuses xid/yid, which now hold varids instead of the dimids fetched above.
     if ((retval = nc_inq_varid(ncid, "x", &xid)))
         ERR(retval);
     if ((retval = nc_inq_varid(ncid, "y", &yid)))
         ERR(retval);
-    if ((retval = nc_get_att_double(ncid, xid, "scale_factor", &x_sf))) ERR(retval);
-    if ((retval = nc_get_att_double(ncid, xid, "add_offset",   &x_ao))) ERR(retval);
-    if ((retval = nc_get_att_double(ncid, yid, "scale_factor", &y_sf))) ERR(retval);
-    if ((retval = nc_get_att_double(ncid, yid, "add_offset",   &y_ao))) ERR(retval);
+    if ((retval = get_att_num(ncid, xid, "scale_factor", &x_sf))) ERR(retval);
+    if ((retval = get_att_num(ncid, xid, "add_offset",   &x_ao))) ERR(retval);
+    if ((retval = get_att_num(ncid, yid, "scale_factor", &y_sf))) ERR(retval);
+    if ((retval = get_att_num(ncid, yid, "add_offset",   &y_ao))) ERR(retval);
+
+    if (!var_has_dims(ncid, xid, 1, &xdim) || !var_has_dims(ncid, yid, 1, &ydim)) {
+        nc_close(ncid);
+        LOG_ERROR("Coordinate variables x, y do not match their dimensions.");
+        return -1;
+    }
 
     short *x_vals_raw = malloc(width * sizeof(short));
     short *y_vals_raw = malloc(height * sizeof(short));
@@ -901,7 +1001,7 @@ int reader_solar_ephemeris_from_file(const char *filename, SolarEphemeris *out) 
     if ((retval = nc_inq_varid(ncid, "t", &time_varid)))
         ERR(retval);
     double tiempo;
-    if ((retval = nc_get_var_double(ncid, time_varid, &tiempo)))
+    if ((retval = get_var_first(ncid, time_varid, &tiempo)))
         ERR(retval);
     if ((retval = nc_close(ncid)))
         ERR(retval);
@@ -919,10 +1019,14 @@ int reader_read_satellite_params(const char *filename, float *sat_lon, float *sa
         ERR(retval);
     if ((retval = nc_inq_varid(ncid, "goes_imager_projection", &varid)))
         ERR(retval);
-    if ((retval = nc_get_att_float(ncid, varid, "longitude_of_projection_origin", sat_lon)))
-        ERR(retval);
-    if ((retval = nc_get_att_float(ncid, varid, "perspective_point_height", sat_height_m)))
-        ERR(retval);
+    if (!get_att_req(ncid, varid, "longitude_of_projection_origin", sat_lon)) {
+        nc_close(ncid);
+        return -1;
+    }
+    if (!get_att_req(ncid, varid, "perspective_point_height", sat_height_m)) {
+        nc_close(ncid);
+        return -1;
+    }
     if ((retval = nc_close(ncid)))
         ERR(retval);
     return 0;
@@ -939,7 +1043,7 @@ int compute_solar_angles_nc(const char *filename, const DataF *navla, const Data
     if ((retval = nc_inq_varid(ncid, "t", &time_varid)))
         ERR(retval);
     double tiempo;
-    if ((retval = nc_get_var_double(ncid, time_varid, &tiempo)))
+    if ((retval = get_var_first(ncid, time_varid, &tiempo)))
         ERR(retval);
 
     LOG_DEBUG("J2000 time read from NetCDF: %.1f seconds", tiempo);
@@ -1015,10 +1119,14 @@ int compute_satellite_angles_nc(const char *filename, const DataF *navla, const 
     // (~35 786 024 m); el nombre "_km" anterior era el origen de la unidad
     // incorrecta en el log de abajo.
     float sat_lon, sat_height_m;
-    if ((retval = nc_get_att_float(ncid, varid, "longitude_of_projection_origin", &sat_lon)))
-        ERR(retval);
-    if ((retval = nc_get_att_float(ncid, varid, "perspective_point_height", &sat_height_m)))
-        ERR(retval);
+    if (!get_att_req(ncid, varid, "longitude_of_projection_origin", &sat_lon)) {
+        nc_close(ncid);
+        return -1;
+    }
+    if (!get_att_req(ncid, varid, "perspective_point_height", &sat_height_m)) {
+        nc_close(ncid);
+        return -1;
+    }
 
     if ((retval = nc_close(ncid)))
         ERR(retval);

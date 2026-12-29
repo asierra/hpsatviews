@@ -26,7 +26,8 @@
  * @param out       Destination buffer of nx*ny elements of elem_size bytes (row-major).
  * @param nx, ny    Grid width/height (x = fastest-varying dimension).
  * @param elem_size Bytes per element (2 for int16/uint16).
- * @return 0 on success; non-zero if unsupported (caller must fall back).
+ * @return 0 on success; positive if unsupported (caller must fall back);
+ *         negative if a chunk is corrupt (caller must fail, not fall back).
  */
 int read_var_chunked_deflate(const char *filename, const char *varname,
                              void *out, size_t nx, size_t ny, size_t elem_size);

@@ -14,6 +14,8 @@
  *
  * Anything outside the expected layout falls back (returns non-zero) so the
  * caller re-reads with nc_get_var — correctness never depends on this path.
+ * The exception is a chunk of the wrong size: it returns -1 and the read fails,
+ * because HDF5 accepts it and hands back garbage.
  */
 
 #include "reader_nc_chunk.h"
@@ -108,7 +110,8 @@ int read_var_chunked_deflate(const char *filename, const char *varname,
 
   /* Little-endian, 2-byte integer element. */
   dtype = H5Dget_type(dset);
-  if (dtype < 0 || H5Tget_size(dtype) != elem_size ||
+  if (dtype < 0 || H5Tget_class(dtype) != H5T_INTEGER ||
+      H5Tget_size(dtype) != elem_size ||
       H5Tget_order(dtype) != H5T_ORDER_LE)
     goto done;
 
@@ -289,6 +292,7 @@ int read_var_chunked_deflate(const char *filename, const char *varname,
   const unsigned SHUF_BIT = 0x1u; /* pipeline index 0 skipped */
   const unsigned DEFL_BIT = 0x2u; /* pipeline index 1 skipped */
   int failed = 0;
+  int corrupt = 0; /* chunk of the wrong size: HDF5 would read it as garbage */
   double t0 = omp_get_wtime();
 
 #pragma omp parallel
@@ -303,7 +307,7 @@ int read_var_chunked_deflate(const char *filename, const char *varname,
 
 #pragma omp for schedule(static)
     for (size_t k = 0; k < nchunks; k++) {
-      if (failed) continue;
+      if (failed || corrupt) continue;
       size_t cy = k / nchx, cx = k % nchx;
       size_t r0 = cy * chy, c0 = cx * chx;
 
@@ -315,15 +319,24 @@ int read_var_chunked_deflate(const char *filename, const char *varname,
       } else {
         const uint8_t *inflated;
         if (fmask[k] & DEFL_BIT) {
+          if (rawsize[k] != chunk_bytes) { /* must be a whole raw chunk */
+#pragma omp atomic write
+            corrupt = 1;
+            continue;
+          }
           inflated = raw[k]; /* deflate skipped for this chunk */
         } else {
           size_t got = 0;
           if (libdeflate_zlib_decompress(dec, raw[k], rawsize[k], shuf,
                                          chunk_bytes,
-                                         &got) != LIBDEFLATE_SUCCESS ||
-              got != chunk_bytes) {
+                                         &got) != LIBDEFLATE_SUCCESS) {
 #pragma omp atomic write
             failed = 1;
+            continue;
+          }
+          if (got != chunk_bytes) {
+#pragma omp atomic write
+            corrupt = 1;
             continue;
           }
           inflated = shuf;
@@ -351,7 +364,10 @@ int read_var_chunked_deflate(const char *filename, const char *varname,
     if (dec) libdeflate_free_decompressor(dec);
   }
 
-  if (!failed) {
+  if (corrupt) {
+    LOG_ERROR("Corrupt chunk in %s of %s.", varname, filename);
+    rc = -1;
+  } else if (!failed) {
     LOG_TIMING_STAGE(TM_DECODE, omp_get_wtime() - t0, "NetCDF chunked decompress (libdeflate)");
     rc = 0;
   }
