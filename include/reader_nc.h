@@ -64,6 +64,9 @@ int compute_satellite_angles_at(float sat_lon, float sat_height_m, const DataF *
 /// Computes the Relative Azimuth Angle (RAA) between sun and satellite.
 void compute_relative_azimuth(const DataF *saa, const DataF *vaa, DataF *raa);
 
+/// Scan sector from the name of any L1b or L2 product.
+SectorID detect_sector_from_filename(const char *filename);
+
 /// Time-only part of the solar geometry (independent of pixel lat/lon): solar
 /// declination (as sin/cos) and the base hour angle before adding longitude.
 /// Precomputing this once hoists ~20 trig ops out of the per-pixel loop — the

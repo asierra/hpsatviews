@@ -205,9 +205,9 @@ Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
     generado y en la etiqueta `band` del GeoTIFF. Ahora es NDVI.
 - [x] **H16 (medio).** Satélite, sector y producto se buscan en toda la ruta
       (`reader_nc.c:35-68, 130`, `config.c:61-84`). Usar el nombre base.
-  - Visto de paso, sin corregir: el sector sólo se reconoce en `Rad` y `CMIP`.
-    Los demás L2 salen sin él, y el disco completo y CONUS de un mismo minuto
-    comparten id.
+  - Visto de paso y corregido aparte: el sector sólo se reconocía en `Rad` y
+    `CMIP`, y en los demás L2 el disco completo y CONUS de un mismo minuto
+    compartían id.
 - [x] **H18 (medio).** El tope de 10000 se aplica por eje
       (`reprojection.c:155, 251`). Escala común y `LOG_WARN`.
   - El tope pasó a ser de 100 millones de píxeles en total: misma memoria, y

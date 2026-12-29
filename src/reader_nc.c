@@ -12,6 +12,7 @@
 #include "logger.h"
 #include "timing.h"
 #include <sys/stat.h>
+#include <ctype.h>
 #include <math.h>
 #include <netcdf.h>
 #include <omp.h>
@@ -66,11 +67,16 @@ SatelliteID detect_satellite_from_filename(const char* filename) {
 SectorID detect_sector_from_filename(const char *filename) {
     if (!filename) return SECTOR_UNKNOWN;
     filename = path_basename(filename);
-    // Mesoscale checked first: RadM1/RadM2 must not match RadC/RadF partially.
-    if (strstr(filename, "RadM1") || strstr(filename, "CMIPM1")) return SECTOR_M1;
-    if (strstr(filename, "RadM2") || strstr(filename, "CMIPM2")) return SECTOR_M2;
-    if (strstr(filename, "RadC-") || strstr(filename, "CMIPC-")) return SECTOR_CONUS;
-    if (strstr(filename, "RadF-") || strstr(filename, "CMIPF-")) return SECTOR_FD;
+    // The sector closes the product name, right before the scan mode:
+    // OR_ABI-L1b-RadM1-M6C01_..., CG_ABI-L2-LSTF-M6_G19_...
+    const char *end = strstr(filename, "-L");
+    end = end ? strchr(end + 1, '-') : NULL; // level
+    end = end ? strchr(end + 1, '-') : NULL; // product
+    if (!end || end[1] != 'M' || !isdigit((unsigned char)end[2])) return SECTOR_UNKNOWN;
+    if (end[-1] == 'F') return SECTOR_FD;
+    if (end[-1] == 'C') return SECTOR_CONUS;
+    if (end[-2] == 'M' && end[-1] == '1') return SECTOR_M1;
+    if (end[-2] == 'M' && end[-1] == '2') return SECTOR_M2;
     return SECTOR_UNKNOWN;
 }
 

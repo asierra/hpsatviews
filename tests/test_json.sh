@@ -249,11 +249,16 @@ P="$D/L1b_G18/CMIPM1_s1"; mkdir -p "$P"
 LST="$P/OR_ABI-L2-LSTC-M6_G16_s20242201301171_e20242201303555_c20242201304066.nc"
 cp "$C13" "$P/"; cp "$C13" "$LST"; chmod u+w "$LST"; "$D/corrompe" "$LST" lst
 ../bin/hpsv gray -s -4 -j "$LST" -o "$D/lst.png" > /dev/null 2>&1
-validate "$D/hpsv_G16_2024220_1302_gray_LST.json"
+validate "$D/hpsv_G16_conus_2024220_1302_gray_LST.json"
+# El disco completo y CONUS del mismo minuto son dos Items.
+cp "$LST" "${LST/LSTC/LSTF}"
+../bin/hpsv gray -s -4 -j "${LST/LSTC/LSTF}" -o "$D/{SECTOR}.png" > /dev/null 2>&1
+[ -f "$D/hpsv_G16_fd_2024220_1302_gray_LST.json" ] && [ -f "$D/fd.png" ] ||
+    { echo "FAIL: un L2 sin canal debe llevar el sector:"; ls "$D"; exit 1; }
 ../bin/hpsv gray -s -4 -j "$P/$(basename "$C13")" -o "$D/{SAT}_{SECTOR}_{TS}.png" > /dev/null 2>&1
 [ -f "$D/$FIXED_ITEM" ] && [ -f "$D/G16_conus_20242201301.png" ] ||
     { echo "FAIL: las carpetas cambiaron la escena:"; ls "$D"; exit 1; }
-python3 - "$D/hpsv_G16_2024220_1302_gray_LST.json" <<'LSTPY'
+python3 - "$D/hpsv_G16_conus_2024220_1302_gray_LST.json" <<'LSTPY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 c = d["properties"]["hpsv:channels"][0]

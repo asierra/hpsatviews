@@ -73,6 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Satellite, sector, product and scene were looked up in the whole path, so a
   directory such as `L1b_G18` could make a valid file unreadable or mislabel it.
   Only the file name counts now.
+- The sector was recognised only in radiances and CMI, so for the other L2
+  products a full disk and a CONUS of the same minute shared their Item id, and
+  one could overwrite the other. **Those ids and generated names now carry the
+  sector**, as do `{SECTOR}`, `hpsv:sector` and the GeoTIFF `sector` tag:
+  `hpsv_G19_fd_2025311_1605_gray_LST` instead of `hpsv_G19_2025311_1605_gray_LST`.
 - Counts flagged `_Unsigned = "true"` on a `short` were read as signed, so
   values above 32767 came out negative. It affects NOAA L2 files that still use
   that packing with the full 16 bits: in a 2019 AOD, 16% of the valid pixels.

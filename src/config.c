@@ -6,6 +6,7 @@
  * Licensed under the GNU General Public License v3.0 (see LICENSE file).
  */
 #include "config.h"
+#include "metadata.h"
 #include "reader_nc.h"
 #include "timing.h"
 #include "args.h"
@@ -69,11 +70,7 @@ static char* expand_filename_pattern(const char* pattern, const char* input_file
         }
     }
 
-    const char* sector = "";
-    if      (strstr(input_filename, "RadM1") || strstr(input_filename, "CMIPM1")) sector = "m1";
-    else if (strstr(input_filename, "RadM2") || strstr(input_filename, "CMIPM2")) sector = "m2";
-    else if (strstr(input_filename, "RadC-") || strstr(input_filename, "CMIPC-")) sector = "conus";
-    else if (strstr(input_filename, "RadF-") || strstr(input_filename, "CMIPF-")) sector = "fd";
+    const char* sector = metadata_sector_name(detect_sector_from_filename(input_filename));
 
     char satellite[4] = "GXX";
     const char* sat_ptr = strstr(input_filename, "_G");
