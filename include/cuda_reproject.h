@@ -37,7 +37,7 @@ ImageData reproject_image_analytical_cuda(const ImageData* src_image, const Data
                                           const float* clip_coords,
                                           const unsigned char* nodata_pixel,
                                           const unsigned char* d_src_image,
-                                          bool nearest);
+                                          bool nearest, bool full_res);
 
 #ifdef __cplusplus
 }

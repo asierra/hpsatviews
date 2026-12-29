@@ -27,6 +27,7 @@ static const char *HPSATVIEWS_HELP =
 "                      (default: bilinear for RGB and gray with -a).\n"
 "  -f, --full-res      Use the native resolution of the finest channel as the\n"
 "                      reference grid (multi-channel --expr; all rgb modes).\n"
+"                      With -G/-B, no limit on the size of the output.\n"
 "  -s, --scale <n>     Integer scale factor (negative reduces).\n"
 "  -a, --alpha         Add alpha channel for no-data regions or threshold.\n"
 "  -g, --gamma <val>   Gamma correction. In RGB mode accepts 3 semicolon-\n"

@@ -204,11 +204,11 @@ extern "C" ImageData reproject_image_analytical_cuda(
     const ImageData *src_image, const DataNC *data_nc, float lat_min,
     float lat_max, float lon_min, float lon_max, float native_resolution_km,
     const float *clip_coords, const unsigned char *nodata_pixel,
-    const unsigned char *d_src_image, bool nearest) {
+    const unsigned char *d_src_image, bool nearest, bool full_res) {
 
   ReprojPlan p = reproject_build_plan(src_image, data_nc, lat_min, lat_max,
                                       lon_min, lon_max, native_resolution_km,
-                                      clip_coords, nearest);
+                                      clip_coords, nearest, full_res);
   if (p.width == 0) return image_create(0, 0, 0);
 
   LOG_INFO("Analytic reprojection (CUDA): %ux%u (bpp:%u) -> %ux%u",

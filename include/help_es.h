@@ -28,6 +28,7 @@ static const char *HPSATVIEWS_HELP =
 "                      (por omisión: bilineal en RGB y en gray con -a).\n"
 "  -f, --full-res      Usa la resolución nativa del canal más fino como referencia\n"
 "                      (--expr multicanal; todos los modos rgb).\n"
+"                      Con -G/-B, sin límite en el tamaño de la salida.\n"
 "  -s, --scale <n>     Factor de escala entero (negativo reduce).\n"
 "  -a, --alpha         Añade canal alfa para regiones sin datos o umbral.\n"
 "  -g, --gamma <valor> Corrección gamma. En modo RGB acepta 3 valores\n"

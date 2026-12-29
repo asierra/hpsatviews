@@ -579,7 +579,7 @@ int run_processing(const ProcessConfig* cfg, MetadataContext* meta) {
             navla_full.fmin, navla_full.fmax,
             navlo_full.fmin, navlo_full.fmax,
             cfg->has_clip ? cfg->clip_coords : NULL,
-            nodata_pixel, cfg->reproject_nearest, cfg->use_cuda, NULL, &geo_on_gpu);
+            nodata_pixel, cfg->reproject_nearest, cfg->use_full_res, cfg->use_cuda, NULL, &geo_on_gpu);
         if (geo_on_gpu && !ran_on_gpu) device_partial = true;
 
         float final_lon_min, final_lon_max, final_lat_min, final_lat_max;

@@ -11,6 +11,12 @@
 #include "datanc.h"
 #include "image.h"
 
+/// Most pixels a lat/lon output may have without --full-res; above it, it loses
+/// resolution. About a full disk at 1.8 km.
+#ifndef HPSV_GEO_MAX_PIXELS
+#define HPSV_GEO_MAX_PIXELS 1e8
+#endif
+
 /// Computes the pixel bounding box covering a geographic domain by dense edge sampling.
 int reprojection_find_bounding_box(const DataF* navla, const DataF* navlo,
                                    float clip_lon_min, float clip_lat_max,
@@ -26,6 +32,7 @@ int reprojection_find_bounding_box(const DataF* navla, const DataF* navlo,
  * @param nodata_pixel Byte pattern of length src_image->bpp for out-of-bounds pixels. Pass NULL to fill with zero bytes.
  * @param nearest Nearest-neighbour sampling for every bpp (--nearest). With false, bpp 1 is
  *        sampled nearest and bpp > 1 (gray+alpha, RGB, RGBA) bilinear, as before.
+ * @param full_res Keep the native resolution whatever the output size (--full-res).
  */
 ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* data_nc,
                                      float lat_min, float lat_max,
@@ -33,7 +40,7 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
                                      float native_resolution_km,
                                      const float* clip_coords,
                                      const unsigned char* nodata_pixel,
-                                     bool nearest);
+                                     bool nearest, bool full_res);
 
 /* Precomputed reprojection geometry: everything the per-output-pixel inverse
  * scan-angle math needs, computed once. Shared by the CPU loop and the CUDA
@@ -58,7 +65,7 @@ typedef struct {
 ImageData reproject_image(const ImageData* src_image, const DataNC* data_nc,
                           float lat_min, float lat_max, float lon_min, float lon_max,
                           const float* clip_coords, const unsigned char* nodata_pixel,
-                          bool nearest, bool use_cuda, const unsigned char* d_src,
+                          bool nearest, bool full_res, bool use_cuda, const unsigned char* d_src,
                           bool* ran_on_gpu);
 
 /// Whether a clip [lon_min, lat_max, lon_max, lat_min] overlaps the extent of the
@@ -71,6 +78,6 @@ bool clip_touches_scene(const float* clip, float lat_min, float lat_max,
 ReprojPlan reproject_build_plan(const ImageData* src_image, const DataNC* data_nc,
                                 float lat_min, float lat_max, float lon_min, float lon_max,
                                 float native_resolution_km, const float* clip_coords,
-                                bool nearest);
+                                bool nearest, bool full_res);
 
 #endif /* HPSATVIEWS_REPROJECTION_H_ */

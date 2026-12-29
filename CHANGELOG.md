@@ -30,6 +30,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `-c` without `-G` finds its crop without scanning the whole navigation grid 84
   times: a full-disk `gray -c mexico` went from 3.3 to 0.7 s. Same crop.
 
+- Large reprojections (`-G`, `-B`) are limited to 100 million pixels instead of
+  10000 per side, and lose the same resolution on both axes, with a warning.
+  The old limit cut each axis on its own, silently: a CONUS at 0.5 km came out
+  with pixels 2.2 times wider than tall, correctly georeferenced but squashed as
+  a PNG. CONUS at 1 km now keeps its full resolution, 10975x4669 instead of
+  10000x4669; a full disk at 1 km or finer stays at 1.8 km.
+- `-f`/`--full-res` lifts that limit, so with `-G` or `-B` the output keeps the
+  native resolution, in every command. Before, `truecolor -f -G` of a full disk
+  was computed at 0.5 km and written at 1.8 km. It now needs about 20 GB of
+  memory.
+
 ### Fixed
 
 - `pseudocolor` painted saturated values as NoData. With a palette that has an

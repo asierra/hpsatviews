@@ -228,6 +228,11 @@ Generates a grayscale view of channel C13.
   one (default) when combining channels of different native resolution —
   in any `rgb` mode, or with multi-channel `--expr` in `gray`/`pseudocolor`.
   More spatial detail, slower, larger output.
+  With `-G` or `-B`, in every command, it also lifts the limit of 100 million
+  pixels on the reprojected image. Without `-f`, an image that would exceed it
+  loses resolution, with a warning: a full disk comes out at about 1.8 km. A
+  `truecolor -f -G` of the full disk is 35951x35946 pixels, takes about 20 GB of
+  memory and writes a GeoTIFF of some 780 MB.
 
 * `-g, --gamma <value>`
   Applies gamma correction (default `1.0`, i.e. not applied).

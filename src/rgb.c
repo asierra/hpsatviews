@@ -1627,7 +1627,7 @@ int run_rgb(const ProcessConfig *cfg, MetadataContext *meta) {
             &ctx.final_image, &ctx.channels[ctx.ref_channel_idx], ctx.nav_lat.fmin,
             ctx.nav_lat.fmax, ctx.nav_lon.fmin, ctx.nav_lon.fmax,
             ctx.opts.has_clip ? ctx.opts.clip_coords : NULL, nodata_pixel,
-            cfg->reproject_nearest, cfg->use_cuda, d_src, &geo_on_gpu);
+            cfg->reproject_nearest, cfg->use_full_res, cfg->use_cuda, d_src, &geo_on_gpu);
 
         if (reprojected.data == NULL) {
             LOG_ERROR("Failure during reprojection.");

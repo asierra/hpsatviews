@@ -131,10 +131,34 @@ static bool find_pixel(const NavIndex *idx, float lat, float lon, int *ix, int *
     return true;
 }
 
+/// Size of the lat/lon grid at the given resolution. Above HPSV_GEO_MAX_PIXELS
+/// both axes shrink by the same factor, so the pixels stay square in degrees,
+/// unless full_res asks for the whole of it.
+static void geo_grid_size(float lon_range, float lat_range, float lat_center, float res_km,
+                          bool full_res, size_t *width, size_t *height) {
+    const float km_per_deg = 111.132954f - 0.559822f * cosf(2.0f * lat_center * (float)(M_PI / 180.0));
+    if (!(res_km > 0.0f)) res_km = 1.0f;
+    const float res_deg = res_km / km_per_deg;
+    size_t w = (size_t)(lon_range / res_deg + 0.5f);
+    size_t h = (size_t)(lat_range / res_deg + 0.5f);
+
+    const double pixels = (double)w * (double)h;
+    if (!full_res && pixels > HPSV_GEO_MAX_PIXELS) {
+        const double q = sqrt(HPSV_GEO_MAX_PIXELS / pixels);
+        LOG_WARN("Reprojection at %.2f km needs %zux%zu pixels; reduced to %.2f km "
+                 "(-f keeps them all).",
+                 res_km, w, h, res_km / q);
+        w = (size_t)(w * q);
+        h = (size_t)(h * q);
+    }
+    *width = w < 10 ? 10 : w;
+    *height = h < 10 ? 10 : h;
+}
+
 ReprojPlan reproject_build_plan(const ImageData* src_image, const DataNC* data_nc,
                                 float lat_min, float lat_max, float lon_min, float lon_max,
                                 float native_resolution_km, const float* clip_coords,
-                                bool nearest) {
+                                bool nearest, bool full_res) {
     ReprojPlan plan = {0};
     if (!src_image || !src_image->data || !data_nc || !data_nc->proj_info.valid) {
         LOG_ERROR("Invalid parameters for reprojection plan.");
@@ -172,19 +196,9 @@ ReprojPlan reproject_build_plan(const ImageData* src_image, const DataNC* data_n
 
     float lon_range = target_lon_max - target_lon_min;
     float lat_range = target_lat_max - target_lat_min;
-    float lat_center = (target_lat_min + target_lat_max) / 2.0f;
-    float lat_rad_c = lat_center * (float)(M_PI / 180.0);
-    float km_per_deg_lat = 111.132954f - 0.559822f * cosf(2.0f * lat_rad_c);
-    float target_res_km = (native_resolution_km > 0.0f) ? native_resolution_km : 1.0f;
-    float target_res_deg = target_res_km / km_per_deg_lat;
-
-    size_t width  = (size_t)(lon_range / target_res_deg + 0.5f);
-    size_t height = (size_t)(lat_range / target_res_deg + 0.5f);
-    if (width  < 10) width  = 10;
-    if (height < 10) height = 10;
-    const size_t MAX_DIM = 10000;
-    if (width  > MAX_DIM) width  = MAX_DIM;
-    if (height > MAX_DIM) height = MAX_DIM;
+    size_t width, height;
+    geo_grid_size(lon_range, lat_range, (target_lat_min + target_lat_max) / 2.0f,
+                  native_resolution_km, full_res, &width, &height);
 
     double safe_gt[6];
     for (int i = 0; i < 6; i++) safe_gt[i] = gt[i];
@@ -228,7 +242,7 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
                                      float native_resolution_km,
                                      const float* clip_coords,
                                      const unsigned char* nodata_pixel,
-                                     bool nearest) {
+                                     bool nearest, bool full_res) {
     if (!src_image || !src_image->data || !data_nc || !data_nc->proj_info.valid) {
         LOG_ERROR("Invalid parameters for reproject_image_analytical.");
         return image_create(0, 0, 0);
@@ -268,21 +282,9 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
 
     float lon_range = target_lon_max - target_lon_min;
     float lat_range = target_lat_max - target_lat_min;
-    float lat_center = (target_lat_min + target_lat_max) / 2.0f;
-    float lat_rad_c = lat_center * (float)(M_PI / 180.0);
-    float km_per_deg_lat = 111.132954f - 0.559822f * cosf(2.0f * lat_rad_c);
-    float target_res_km = (native_resolution_km > 0.0f) ? native_resolution_km : 1.0f;
-    float target_res_deg = target_res_km / km_per_deg_lat;
-
-    size_t width  = (size_t)(lon_range / target_res_deg + 0.5f);
-    size_t height = (size_t)(lat_range / target_res_deg + 0.5f);
-
-    if (width  < 10) width  = 10;
-    if (height < 10) height = 10;
-
-    const size_t MAX_DIM = 10000;
-    if (width  > MAX_DIM) width  = MAX_DIM;
-    if (height > MAX_DIM) height = MAX_DIM;
+    size_t width, height;
+    geo_grid_size(lon_range, lat_range, (target_lat_min + target_lat_max) / 2.0f,
+                  native_resolution_km, full_res, &width, &height);
 
     LOG_INFO("Analytic reprojection: %ux%u (bpp:%u) -> %zux%zu",
              src_image->width, src_image->height, src_image->bpp, width, height);
@@ -428,7 +430,7 @@ ImageData reproject_image_analytical(const ImageData* src_image, const DataNC* d
 ImageData reproject_image(const ImageData* src_image, const DataNC* data_nc,
                           float lat_min, float lat_max, float lon_min, float lon_max,
                           const float* clip_coords, const unsigned char* nodata_pixel,
-                          bool nearest, bool use_cuda, const unsigned char* d_src,
+                          bool nearest, bool full_res, bool use_cuda, const unsigned char* d_src,
                           bool* ran_on_gpu) {
     ImageData out = {0};
     *ran_on_gpu = false;
@@ -436,7 +438,7 @@ ImageData reproject_image(const ImageData* src_image, const DataNC* data_nc,
     if (use_cuda) {
         out = reproject_image_analytical_cuda(src_image, data_nc, lat_min, lat_max, lon_min, lon_max,
                                               data_nc->native_resolution_km, clip_coords,
-                                              nodata_pixel, d_src, nearest);
+                                              nodata_pixel, d_src, nearest, full_res);
         if (out.data) *ran_on_gpu = true;
         else LOG_WARN("--cuda: the reprojection failed on the GPU; redoing it on the CPU.");
     }
@@ -446,7 +448,7 @@ ImageData reproject_image(const ImageData* src_image, const DataNC* data_nc,
     if (!out.data)
         out = reproject_image_analytical(src_image, data_nc, lat_min, lat_max, lon_min, lon_max,
                                          data_nc->native_resolution_km, clip_coords,
-                                         nodata_pixel, nearest);
+                                         nodata_pixel, nearest, full_res);
     return out;
 }
 

@@ -88,6 +88,26 @@ gcc -std=gnu11 -O2 -fopenmp -I../include recorte_exacto.c ../src/reprojection.c 
 ./recorte_exacto.out
 rm -f recorte_exacto.out
 
+# Una salida demasiado grande pierde la misma resolución en los dos ejes, y avisa.
+C02=$(ls ../sample_data/*M6C02_G16_s20242201301171*)
+../bin/hpsv gray "$C02" -G -o tope_out.tif > tope_out.log 2>&1
+grep -q "WARN.*reduced to" tope_out.log || { echo "FAIL: redujo la resolución sin avisar"; exit 1; }
+python3 - <<'TOPE'
+from osgeo import gdal
+gdal.UseExceptions()
+d = gdal.Open("tope_out.tif"); g = d.GetGeoTransform(); n = d.RasterXSize * d.RasterYSize
+if abs(g[1] / -g[5] - 1) > 1e-3 or not 0.99e8 < n <= 1e8:
+    raise SystemExit("FAIL: %dx%d, pixel de %g x %g grados" % (d.RasterXSize, d.RasterYSize, g[1], -g[5]))
+print("OK: %dx%d con pixeles cuadrados" % (d.RasterXSize, d.RasterYSize))
+TOPE
+# Con -f conserva la resolución nativa (0.5 km), sin aviso.
+../bin/hpsv gray "$C02" -G -f -s -4 -o tope_out.png > tope_out.log 2>&1
+if grep -q "WARN" tope_out.log || ! grep -q -- "-> 21953x9358" tope_out.log; then
+    echo "FAIL: -f no conservó la resolución nativa"; tail -3 tope_out.log; exit 1
+fi
+echo "OK: -f quita el tope"
+rm -f tope_out.tif tope_out.png tope_out.log
+
 # -B -c: el recorte es de la vista geográfica; la rejilla fija sale completa.
 # Igual en los tres comandos: hasta la 1.2.0 gray y pseudocolor recortaban las dos.
 for cmd in "gray" "pseudocolor" "rgb -m ash"; do

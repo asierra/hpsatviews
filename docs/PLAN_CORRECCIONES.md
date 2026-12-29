@@ -208,8 +208,12 @@ Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
   - Visto de paso, sin corregir: el sector sólo se reconoce en `Rad` y `CMIP`.
     Los demás L2 salen sin él, y el disco completo y CONUS de un mismo minuto
     comparten id.
-- [ ] **H18 (medio).** El tope de 10000 se aplica por eje
+- [x] **H18 (medio).** El tope de 10000 se aplica por eje
       (`reprojection.c:155, 251`). Escala común y `LOG_WARN`.
+  - El tope pasó a ser de 100 millones de píxeles en total: misma memoria, y
+    CONUS a 1 km sale completo. El disco completo casi no cambia.
+  - `-f` quita el tope, en los tres comandos; no hizo falta otra opción.
+  - Efecto: se regeneró `ref_gray_geo_alpha.png`, que tenía la deformación.
 - [ ] **H20 (medio).** Huecos de la suite: propiedad contra PROJ, códigos de
       salida, `--cuda -c`, modos sin cubrir, L1b y disco completo.
 - [ ] **H21 (bajo).** `-march=native` fijo (`Makefile:66`). Hacerlo variable.

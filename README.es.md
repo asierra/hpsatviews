@@ -228,6 +228,11 @@ Genera una vista en escala de grises del canal C13.
   resolución (por omisión), al combinar canales de distinta resolución
   nativa — en cualquier modo `rgb`, o con `--expr` multicanal en
   `gray`/`pseudocolor`. Más detalle espacial, más lento, salida más grande.
+  Con `-G` o `-B`, en todos los comandos, también quita el límite de 100
+  millones de píxeles de la imagen reproyectada. Sin `-f`, la que lo rebase
+  pierde resolución, con un aviso: un disco completo sale a unos 1.8 km. Un
+  `truecolor -f -G` de disco completo mide 35951x35946 píxeles, ocupa unos 20 GB
+  de memoria y escribe un GeoTIFF de unos 780 MB.
 
 * `-g, --gamma <valor>`
   Aplica corrección gamma (por omisión `1.0` y no se aplica).
