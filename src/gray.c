@@ -53,6 +53,8 @@ ImageData create_single_gray(DataF c01, bool invert_value, bool use_alpha,
           normalized_val = (val - min_val) / range;
 
         r = (unsigned char)(last_color * normalized_val);
+        // last_color es el índice de NoData: un dato saturado no puede caer ahí.
+        if (cpt && cpt->has_nan_color && r == last_color && r > 0) r--;
         a = 255;
       } else {
         if (use_alpha) {

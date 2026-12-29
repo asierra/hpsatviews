@@ -18,6 +18,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   default is unchanged. The Item records it as `nearest: true` in
   `hpsv:enhancements`.
 
+### Fixed
+
+- `pseudocolor` painted saturated values as NoData. With a palette that has an
+  `N` colour, the last index is reserved for NoData, but values at or above the
+  top of the range (below the bottom with `-i`) landed on it too; they now take
+  the index before it, the `F` colour if the palette has one. On the CPU and on
+  the GPU. It affected any run whose `--minmax` is narrower than the data: with
+  `aod550.cpt --minmax 0.0,1.0`, every pixel with AOD >= 1 looked like missing
+  data. Without `--minmax` only the maximum itself was affected.
+- The internal `rainbow` palette ended in black, so the maximum of the range
+  was drawn black instead of red.
+
 ## [1.2.0] - 2026-09-19
 
 DOI: [10.5281/zenodo.22849164](https://doi.org/10.5281/zenodo.22849164).

@@ -61,6 +61,8 @@ __global__ void gray_kernel(const float *data_in, unsigned char *out,
                                         : (val - min_val) / range;
 
     r = (uint8_t)(last_color * normalized_val);
+    /* last_color es el índice de NoData: un dato saturado no puede caer ahí. */
+    if (has_nan_color && r == last_color && r > 0) r--;
     a = 255;
   } else {
     if (use_alpha) {

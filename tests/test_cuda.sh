@@ -51,6 +51,18 @@ fi
 ../bin/hpsv pseudo -v "$ANCHOR_C13" --cuda -o pseudo_cuda.png
 ./compare_image.sh pseudo_cuda.png pseudo_cpu.png
 
+# Paleta con color N y rango que satura: el último índice es de NoData y el
+# kernel tiene que apartar de él los datos saturados igual que la CPU. Es una
+# decisión entera sobre el mismo redondeo, así que se exigen bytes idénticos.
+../bin/hpsv pseudo "$ANCHOR_C13" -p saturacion.cpt --minmax 250,280 -o pseudo_sat_cpu.png
+../bin/hpsv pseudo "$ANCHOR_C13" -p saturacion.cpt --minmax 250,280 --cuda -o pseudo_sat_cuda.png
+if cmp -s pseudo_sat_cpu.png pseudo_sat_cuda.png; then
+    echo "  OK: saturación idéntica en CPU y CUDA"
+else
+    echo "  FALLO: los valores saturados difieren entre CPU y CUDA"
+    exit 1
+fi
+
 # Gamma (C13 invertido): cadena residente en device upload -> gamma -> gray.
 # Verifica que la gamma en GPU coincide con dataf_apply_gamma() (CPU) y que
 # encadenar una op extra sobre el DataFDev no altera el resultado.
@@ -168,4 +180,4 @@ if [ -f /usr/local/share/lanot/images/land_lights_2016_conus.ppm ] &&
     exit 1
 fi
 
-echo "OK: salida CUDA equivalente a la ruta CPU en los 14 casos."
+echo "OK: salida CUDA equivalente a la ruta CPU en los 15 casos."

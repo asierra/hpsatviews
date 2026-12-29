@@ -311,8 +311,8 @@ ColorArray *create_rainbow_color_array(unsigned int size) {
 
         palette->colors[i] = c;
     }
-	// For Non Data
-	palette->colors[size-1] = (Color){.r = 0, .g = 0, .b = 0};
+	// create_single_gray() lleva aquí el máximo, no NoData: rojo, como t=1.
+	palette->colors[size-1] = (Color){.r = 255, .g = 0, .b = 0};
 	
     return palette;
 }

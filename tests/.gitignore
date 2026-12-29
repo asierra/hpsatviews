@@ -2,3 +2,5 @@
 # Mantener versionadas las referencias para comparación con tolerancia.
 !expected_output/*.png
 !expected_output/*.tif
+# Paleta de las pruebas de saturación (la raíz excluye *.cpt).
+!saturacion.cpt

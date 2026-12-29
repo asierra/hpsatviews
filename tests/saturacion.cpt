@@ -1,0 +1,7 @@
+# Paleta de prueba: continua, con F y N, y con negro reservado para N.
+# assets/aod550.cpt no sirve aquí: *.cpt está en .gitignore y no llega a CI.
+0.0   0   0 127   0.5 127 255 127
+0.5 127 255 127   1.0 127   0   0
+B   0   0 127
+F 127   0   0
+N   0   0   0
