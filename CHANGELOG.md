@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.3.0] - 2026-12-29
 
+DOI: [10.5281/zenodo.25766471](https://doi.org/10.5281/zenodo.25766471).
+
 Correct images first: this release comes out of an audit of the whole pipeline.
 Pseudocolor painted values above its range as missing data, which hid the
 highest AOD; every reprojection was shifted by half a pixel; a clip larger than
