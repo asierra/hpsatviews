@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `make MARCH=x86-64-v3` builds a binary that runs on other machines. The default
+  is still `-march=native`, which may not run on an older CPU than the one it was
+  built on.
 - `--nearest`: with `-G`/`-B`, reproject with nearest neighbour for every
   image, on the CPU and on the GPU. Until now the sampling depended on the
   number of bands: nearest for single-band images (gray, pseudocolor) and

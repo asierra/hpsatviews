@@ -99,6 +99,10 @@ sudo apt install imagemagick python3-jsonschema python3-gdal
 # Production build (HPC: -O3 -march=native)
 make
 
+# Same, to run on another machine: -march=native may not run on an older CPU.
+# x86-64-v3 needs AVX2 (Intel Haswell 2013, AMD Zen, or later).
+make clean && make MARCH=x86-64-v3
+
 # Debug build (binary: bin/hpsv_debug)
 make DEBUG=1
 

@@ -216,7 +216,8 @@ Prueba de H08, H09 y H12: binario con `-fsanitize=address,undefined`.
   - Efecto: se regeneró `ref_gray_geo_alpha.png`, que tenía la deformación.
 - [ ] **H20 (medio).** Huecos de la suite: propiedad contra PROJ, códigos de
       salida, `--cuda -c`, modos sin cubrir, L1b y disco completo.
-- [ ] **H21 (bajo).** `-march=native` fijo (`Makefile:66`). Hacerlo variable.
+- [x] **H21 (bajo).** `-march=native` fijo (`Makefile:66`). Hacerlo variable.
+  - `make MARCH=x86-64-v3`. En un i5-8400 da la misma imagen y tarda lo mismo.
 - [ ] **H23 (bajo, probable).** Plan de reproyección, efeméride y `CUDA_CHECK`
       duplicados.
 

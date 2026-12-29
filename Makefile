@@ -56,14 +56,18 @@ else
 	MANPAGE = man/hpsv.1
 endif
 
+# Procesador para el que se compila. Con native, el binario puede no correr en
+# una máquina más vieja; para repartirlo: make MARCH=x86-64-v3 (AVX2).
+MARCH ?= native
+
 # --- Modos de Compilación ---
 # Uso: make (Release por defecto) | make debug (para desarrollo con gdb)
 ifdef DEBUG
     CFLAGS = $(CFLAGS_COMMON) $(CFLAGS_LANG) -g -O0 -DDEBUG_MODE
     TARGET_NAME = hpsv_debug
 else
-    # Release: Optimización máxima (-O3) y nativa de la arquitectura
-    CFLAGS = $(CFLAGS_COMMON) $(CFLAGS_LANG) -O3 -march=native -funroll-loops
+    # Release: Optimización máxima (-O3) para la arquitectura elegida
+    CFLAGS = $(CFLAGS_COMMON) $(CFLAGS_LANG) -O3 -march=$(MARCH) -funroll-loops
     TARGET_NAME = hpsv
 endif
 
@@ -115,6 +119,7 @@ all: directories $(TARGET)
 	@echo "========================================"
 	@echo " Build Complete: $(TARGET)"
 	@echo " Mode: $(if $(DEBUG),Debug,Release (HPC Optimized))"
+	@echo " CPU:  $(if $(DEBUG),sin -march,$(MARCH))"
 	@echo " GPU:  $(if $(filter 1,$(CUDA)),CUDA $(CUDA_ARCH),sin CUDA (compila con CUDA=1))"
 	@echo "========================================"
 
